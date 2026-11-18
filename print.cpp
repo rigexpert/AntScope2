@@ -131,6 +131,8 @@ void Print::setData(QCPDataMap *m, QPen pen, QString name)
     ui->widgetGraph->mShowHint = false;
     ui->widgetGraph->addGraph();
 
+    int count = ui->widgetGraph->graphCount();
+
     ui->widgetGraph->graph()->setData(m,true);
     ui->widgetGraph->graph()->setPen(pen);
     ui->widgetGraph->graph()->setName(name);
