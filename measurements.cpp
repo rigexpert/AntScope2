@@ -39,11 +39,13 @@ QColor getColor(int _index)
     if (_index >=0 && _index < 5)
         return colors[_index];
 
-    int colorCount = g_maxMeasurements-4;
+    // 20261125_it : with g_maxMeasurements <= 4 (settings) colorCount was 0 or negative -
+    // division by zero; a hue past 359 gave an invalid colour. Both limited now.
+    int colorCount = qMax(1, g_maxMeasurements-4);
     const int MAX_COLOR = 360;
     const int MIN_COLOR = 0;
     double jump = (MAX_COLOR-MIN_COLOR) / (colorCount*1.0);
-    int h = (int)(MIN_COLOR + (jump*(_index-5)));
+    int h = ((int)(MIN_COLOR + (jump*qMax(0, _index-5)))) % 360;
 
     return QColor::fromHsv(h, 255, 255);
 }
@@ -111,7 +113,7 @@ Measurements::Measurements(QObject *parent) : QObject(parent),
         {
             m_graphHint->show();
         }
-        m_graphHint->setName(tr("Hint"));
+        m_graphHint->setName(QStringLiteral("Hint"));          // settings group: not translated
     }
 
     if(m_graphBriefHint == NULL)
@@ -119,7 +121,7 @@ Measurements::Measurements(QObject *parent) : QObject(parent),
         m_graphBriefHint = new PopUp(MainWindow::m_mainWindow, true);
         m_graphBriefHint->setHiding(false);
         //m_graphBriefHint->setPopupText("0\n0");
-        m_graphBriefHint->setName(tr("BriefHint"));
+        m_graphBriefHint->setName(QStringLiteral("BriefHint"));   // settings group: not translated
     }
 }
 
@@ -2732,7 +2734,9 @@ void Measurements::exportData(QString _name, int _type, QVector<RawData>& vector
     {
         QString str;
         QFile file(_name);
-        bool result = file.open(QFile::ReadWrite);
+        // 20261125_it : Truncate - exporting a shorter set into an existing file left the
+        // end of the old file after the new data
+        bool result = file.open(QFile::WriteOnly | QFile::Truncate);
         if(result)
         {
             extern bool g_developerMode;
@@ -2757,7 +2761,9 @@ void Measurements::exportData(QString _name, int _type, QVector<RawData>& vector
     {
         QString str;
         QFile file(_name);
-        bool result = file.open(QFile::ReadWrite);
+        // 20261125_it : Truncate - exporting a shorter set into an existing file left the
+        // end of the old file after the new data
+        bool result = file.open(QFile::WriteOnly | QFile::Truncate);
         if(result)
         {
             str = "/\"Freq(MHz)\" \"Rs\" \"Xs\"/";
@@ -2871,7 +2877,7 @@ void Measurements::importData(QString _name)
 
         QFile ifs(sPathName);
 
-        if (!ifs.open(QFile::ReadWrite))
+        if (!ifs.open(QFile::ReadOnly))   // import only reads; a read-only file failed
         {
             return;
         }
@@ -4299,7 +4305,7 @@ void Measurements::on_translate()
     }
     if (m_graphBriefHint != nullptr)
     {
-        m_graphBriefHint->setName(tr("BriefHint"));
+        m_graphBriefHint->setName(QStringLiteral("BriefHint"));   // settings group: not translated
     }
 
     if (m_tdrWidget->xAxis != nullptr)

@@ -1,4 +1,11 @@
 #include "mainwindow.h"
+#include <QScreen>
+#include "analyzer/hid_analyzer.h"
+#include <QElapsedTimer>
+#include <memory>
+#include <functional>
+#include "cabletdrfile.h"
+#include "filedialog.h"
 #include "ui_mainwindow.h"
 #include "popupindicator.h"
 #include "analyzer/customanalyzer.h"
@@ -10,6 +17,25 @@
 #include "printmulti.h"
 #include "style.h"
 #include "filedialog.h"
+
+namespace {
+/** EnabledChange of Export / Import / Print / Data from AA -> MainWindow::onCableTdrButtonEnabledChange. */
+class CableTdrButtonGuard : public QObject
+{
+public:
+    CableTdrButtonGuard(std::function<void(QWidget*)> f, QObject* parent) : QObject(parent), m_f(std::move(f)) {}
+protected:
+    bool eventFilter(QObject* o, QEvent* e) override
+    {
+        if (e->type() == QEvent::EnabledChange)
+            if (QWidget* w = qobject_cast<QWidget*>(o))
+                m_f(w);
+        return false;
+    }
+private:
+    std::function<void(QWidget*)> m_f;
+};
+}
 
 extern QString appendSpaces(const QString& number);
 extern bool g_developerMode; // see main.cpp
@@ -132,7 +158,14 @@ MainWindow::MainWindow(QWidget *parent) :
     QString path = Settings::setIniFile();
     m_settings = new QSettings(path, QSettings::IniFormat);
     m_settings->beginGroup("MainWindow");
-    QString sequence = m_settings->value("tabOrder","tab_swr,tab_phase,tab_rs,tab_rp,tab_rl,tab_smith,tab_tdr,tab_multi,tab_user").toString();
+    QString sequence = m_settings->value("tabOrder","tab_swr,tab_phase,tab_rs,tab_rp,tab_rl,tab_smith,tab_tdr,tab_cabletdr,tab_multi,tab_user").toString();
+    if (!sequence.contains("tab_cabletdr")) {
+        // Cable TDR right after the old TDR tab, where TDR was
+        if (sequence.contains("tab_tdr,"))
+            sequence.replace("tab_tdr,", "tab_tdr,tab_cabletdr,");
+        else
+            sequence += ",tab_cabletdr";
+    }
     if (!sequence.contains("tab_s21")) {
         sequence += ",tab_s21";
     }
@@ -147,6 +180,15 @@ MainWindow::MainWindow(QWidget *parent) :
 
     QString multi_tab = m_settings->value("multiTab","").toString();
     int cur_index = m_settings->value("currentTab",0).toInt();
+
+    {
+        // Cable TDR (TDR_v2) replaces the old TDR tab; fl_TDRv1_off=false brings the old one back.
+        // Written on first start so that the key is there to be found in AntScope2.ini.
+        QSettings general(path, QSettings::IniFormat);
+        if (!general.contains("fl_TDRv1_off"))
+            general.setValue("fl_TDRv1_off", true);
+        m_tdrV1Off = general.value("fl_TDRv1_off", true).toBool();
+    }
 
     createTabs(sequence);
 
@@ -172,10 +214,21 @@ MainWindow::MainWindow(QWidget *parent) :
     }
 #endif
 
+    if (cur_index < 0 || cur_index >= ui->tabWidget->count() || !ui->tabWidget->isTabVisible(cur_index)) {
+        cur_index = 0;
+        for (int i = 0; i < ui->tabWidget->count(); i++) {
+            if (ui->tabWidget->isTabVisible(i)) {
+                cur_index = i;
+                break;
+            }
+        }
+    }
     ui->tabWidget->setCurrentIndex(0);
     ui->tabWidget->setCurrentIndex(cur_index);
 #ifndef NO_MULTITAB
     connect(ui->tabWidget, &QTabWidget::currentChanged, this, [=](int index) {
+        if (isCableTdrTab())
+            return;          // updateRightPanel(): Export / Import / Print / Data from AA are off there
         if (ui->tabWidget->widget(index) == m_tab_multi) {
             ui->printBtn->setEnabled(false);
             ui->exportBtn->setEnabled(false);
@@ -400,6 +453,59 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(this, &MainWindow::newCursorSmithPos, m_measurements, &Measurements::on_newCursorSmithPos);
     connect(this, &MainWindow::mainWindowPos, m_measurements, &Measurements::on_mainWindowPos);
     connect(this, &MainWindow::measureOneFq, m_measurements, &Measurements::on_newMeasurementOneFq);
+
+    // Cable TDR (TDR_v2): its own controls in the right column while its tab is shown
+    m_cableTdr = new CableTdrController(m_analyzer, this);
+    m_cableTdrPanel = new CableTdrPanel(m_cableTdr, this);
+    m_cableTdrPanel->hide();
+    ui->verticalLayout_Right->insertWidget(1, m_cableTdrPanel, 1);
+    connect(m_cableTdr, &CableTdrController::sweepStarted, this, &MainWindow::updateCableTdrPrintButton);
+    connect(m_cableTdr, &CableTdrController::finished, this, &MainWindow::updateCableTdrPrintButton);
+    connect(m_cableTdrPanel, &CableTdrPanel::resultChanged, this, &MainWindow::updateCableTdrPrintButton);
+    connect(m_cableTdrPanel, &CableTdrPanel::resultChanged, this, [this]() {
+        if (m_cableTdrView != nullptr)
+            m_cableTdrView->showAnalysis(m_cableTdr->session().analysis(), m_cableTdrPanel->metric(),
+                                         m_cableTdrPanel->lengthHintM());
+    });
+    connect(m_cableTdrPanel, &CableTdrPanel::measurementStarted, this, [this]() {
+        m_cableTdrSweepName = "TDR " + QTime::currentTime().toString("hh:mm:ss");
+        if (m_cableTdrView != nullptr)
+            m_cableTdrView->setStale(true);
+    });
+    connect(m_cableTdrPanel, &CableTdrPanel::keepForComparisonClicked, this, [this]() {
+        const tdr::CableTdrSession& s = m_cableTdr->session();
+        if (m_cableTdrView == nullptr || !s.hasResult() || s.sweep().f.empty())
+            return;
+        const bool dropped = m_cableTdrView->keepForComparison(
+                CableTdrRef{m_cableTdrSweepName.isEmpty() ? QString("TDR") : m_cableTdrSweepName, s.sweep(), s.lowPoint()});
+        updateCableTdrComparison(dropped ? tr("Up to %1 sweeps can be compared: the oldest one was removed")
+                                                   .arg(CableTdrView::MAX_REFS)
+                                         : QString());
+    });
+    connect(m_cableTdrPanel, &CableTdrPanel::openClicked, this, &MainWindow::openCableTdrSweep);
+    connect(m_cableTdrPanel, &CableTdrPanel::saveClicked, this, &MainWindow::saveCableTdrSweep);
+    connect(m_cableTdrPanel, &CableTdrPanel::clearComparisonClicked, this, [this]() {
+        if (m_cableTdrView != nullptr)
+            m_cableTdrView->clearComparison();
+        updateCableTdrComparison();
+    });
+    connect(m_cableTdrPanel, &CableTdrPanel::plannedRangeChanged, this, [this](double rangeM) {
+        if (m_cableTdrView != nullptr)
+            m_cableTdrView->setPlannedRange(rangeM, m_cableTdrPanel->metric());
+    });
+    connect(m_analyzer, &AnalyzerPro::analyzerFound, m_cableTdrPanel, [this]() {
+        QTimer::singleShot(0, m_cableTdrPanel, &CableTdrPanel::refresh);
+    });
+    connect(m_analyzer, &AnalyzerPro::deviceDisconnected, m_cableTdrPanel, &CableTdrPanel::refresh);
+    connect(m_analyzer, &AnalyzerPro::measurementComplete, m_cableTdrPanel, &CableTdrPanel::refresh);
+    {
+        CableTdrButtonGuard* guard = new CableTdrButtonGuard([this](QWidget* w) { onCableTdrButtonEnabledChange(w); }, this);
+        for (QWidget* w : {static_cast<QWidget*>(ui->exportBtn), static_cast<QWidget*>(ui->importBtn),
+                           static_cast<QWidget*>(ui->printBtn), static_cast<QWidget*>(ui->analyzerDataBtn)})
+            w->installEventFilter(guard);
+    }
+    // started on the Cable TDR tab (currentTab): the tab was made current before the panel existed
+    QTimer::singleShot(0, this, &MainWindow::updateRightPanel);
     connect(m_measurements, SIGNAL(calibrationChanged()), this,SLOT(on_calibrationChanged()));
     connect(m_measurements, &Measurements::import_finished, this, &MainWindow::on_importFinished);
     connect(m_measurements, &Measurements::measurementCanceled, this, &MainWindow::stopMeasure);
@@ -474,10 +580,10 @@ MainWindow::MainWindow(QWidget *parent) :
         QRect rect = m_settings->value("geometry", 0).toRect();
         if(rect.x() != 0)
         {
-            this->setGeometry(rect);
+            this->setGeometry(visibleGeometry(rect));
         }else
         {
-            this->setGeometry(177, 131, 1230, 700);
+            this->setGeometry(visibleGeometry(QRect(177, 131, 1230, 700)));
         }
     }
     m_dotsNumber = m_settings->value("dotsNumber", 50).toInt();
@@ -487,6 +593,8 @@ MainWindow::MainWindow(QWidget *parent) :
     m_measurements->setZ0(m_Z0);
     m_measurements->on_dotsNumberChanged(m_dotsNumber);
     m_measurements->on_changeMeasureSystemMetric(m_measureSystemMetric);
+    if (m_cableTdrPanel != nullptr)
+        m_cableTdrPanel->setMetric(m_measureSystemMetric);
     QCPRange range(m_settings->value("rangeLower",0).toDouble(), m_settings->value("rangeUpper",1400000).toDouble());
     m_swrWidget->xAxis->setRange(range);
     m_phaseWidget->xAxis->setRange(range);
@@ -554,11 +662,7 @@ MainWindow::MainWindow(QWidget *parent) :
     m_measurements->setCableLength(m_cableLength);
     m_measurements->setCableFarEndMeasurement(m_farEndMeasurement);
 
-    for (int i=0; i<ui->tabWidget->count(); i++)
-    {
-        QString tooltip = QString(tr("Press F%1")).arg(i+1);
-        ui->tabWidget->setTabToolTip(i, tooltip);
-    }
+    updateTabTooltips();
 
     QString str = ui->tabWidget->currentWidget()->objectName();
     emit currentTab (str);
@@ -821,7 +925,13 @@ bool MainWindow::event(QEvent * e)
 
 void MainWindow::onFocusDebounceTimeout()
 {
-    bool active = isActiveWindow();
+    updateHintsFocus();
+}
+
+void MainWindow::updateHintsFocus()
+{
+    // the SWR hints are not for the Cable TDR tab
+    bool active = isActiveWindow() && !isCableTdrTab();
     if (active != m_lastEmittedFocus) {
         m_lastEmittedFocus = active;
         emit focus(active);
@@ -1143,39 +1253,295 @@ void MainWindow::addBand (QCustomPlot * widget, double x1, double x2, double y1,
 
 }
 
+void MainWindow::selectTabByKey(int index)
+{
+    // the n-th tab shown: with the old TDR tab hidden, F7 goes to Cable TDR
+    int shown = 0;
+    for (int i = 0; i < ui->tabWidget->count(); i++) {
+        if (!ui->tabWidget->isTabVisible(i))
+            continue;
+        if (shown++ == index) {
+            ui->tabWidget->setCurrentIndex(i);
+            return;
+        }
+    }
+}
+
+void MainWindow::updateTabTooltips()
+{
+    int shown = 0;
+    for (int i = 0; i < ui->tabWidget->count(); i++) {
+        const bool key = ui->tabWidget->isTabVisible(i) && shown < 7;
+        ui->tabWidget->setTabToolTip(i, key ? QString(tr("Press F%1")).arg(shown + 1) : QString());
+        if (ui->tabWidget->isTabVisible(i))
+            shown++;
+    }
+}
+
+bool MainWindow::isTabOutOfMultiTab(const QString& tab_name) const
+{
+    return isTabDisabled(tab_name) || tab_name == "tab_cabletdr";
+}
+
+void MainWindow::updateCableTdrComparison(const QString& note)
+{
+    QStringList names;
+    QList<QColor> colors;
+    if (m_cableTdrView != nullptr) {
+        const QList<CableTdrRef>& refs = m_cableTdrView->comparison();
+        for (int i = 0; i < refs.size(); i++) {
+            names << refs[i].name;
+            colors << CableTdrView::refColor(i);
+        }
+    }
+    m_cableTdrPanel->setComparison(names, colors, note);
+}
+
+void MainWindow::openCableTdrSweep()
+{
+    QSettings s(Settings::setIniFile(), QSettings::IniFormat);
+    const QString dir = s.value("CableTdr/lastPath", m_lastSaveOpenPath).toString();
+    const QString path = FileDialog::getOpenFileName(this, tr("Open sweep"), dir, "AntScope2 (*.asd)");
+    if (path.isEmpty())
+        return;
+    s.setValue("CableTdr/lastPath", path);
+    CableTdrFile f;
+    if (!CableTdrFile::read(path, f)) {
+        g_showMessageBox(this, QMessageBox::Warning, tr("Open sweep"), tr("Cannot read this file as a sweep (.asd)"));
+        return;
+    }
+    tdr::CableTdrSession& session = m_cableTdr->session();
+    bool asResult = !session.hasResult();
+    if (!asResult) {
+        // Android always keeps it for comparison then; but a comparison is only the step response,
+        // cut at the range of the result - to look at the file itself it has to be the result
+        QMessageBox box(QMessageBox::Question, tr("Open sweep"),
+                        tr("%1: show it as the result or add it to the comparison?").arg(f.name),
+                        QMessageBox::NoButton, this);
+        box.setStyleSheet(Style::messageBox());
+        QPushButton* show = box.addButton(tr("Show as result"), QMessageBox::AcceptRole);
+        QPushButton* compare = box.addButton(tr("Add to comparison"), QMessageBox::ActionRole);
+        box.addButton(QMessageBox::Cancel);
+        box.setDefaultButton(show);
+        box.exec();
+        if (box.clickedButton() == show)
+            asResult = true;
+        else if (box.clickedButton() != compare)
+            return;
+    }
+    if (!asResult) {
+        const bool dropped = m_cableTdrView->keepForComparison(CableTdrRef{f.name, f.sweep, f.low});
+        updateCableTdrComparison(dropped ? tr("Up to %1 sweeps can be compared: the oldest one was removed")
+                                                   .arg(CableTdrView::MAX_REFS)
+                                         : tr("Kept for comparison: %1").arg(f.name));
+        return;
+    }
+    // the file becomes the result, with its VF and cable if saved (the comparison stays)
+    const double vf = (f.vf > 0.1 && f.vf <= 1.0) ? f.vf : m_cableTdrPanel->input().vf;
+    const double z0 = m_cableTdrPanel->showOpened(f.name, vf, f.z0, f.cable);
+    if (!session.load(f.sweep, f.low, vf, z0)) {
+        g_showMessageBox(this, QMessageBox::Warning, tr("Open sweep"), tr("Cannot read this file as a sweep (.asd)"));
+        return;
+    }
+    m_cableTdrSweepName = f.name;
+    m_cableTdrPanel->showOpened(f.name, vf, f.z0, f.cable);   // result text for the loaded sweep
+    m_cableTdrView->showAnalysis(session.analysis(), m_cableTdrPanel->metric(),
+                                 f.lengthM > 0 ? f.lengthM : -1);    updateCableTdrPrintButton();
+}
+
+void MainWindow::saveCableTdrSweep()
+{
+    const tdr::CableTdrSession& session = m_cableTdr->session();
+    if (!session.hasResult() || session.sweep().f.empty())
+        return;
+    QSettings s(Settings::setIniFile(), QSettings::IniFormat);
+    const QString last = s.value("CableTdr/lastPath", m_lastSaveOpenPath).toString();
+    const QString name = "TDR-" + QDateTime::currentDateTime().toString("yyyyMMdd-hhmmss") + ".asd";
+    const QString dir = QFileInfo(last).absolutePath();
+    const QString path = FileDialog::getSaveFileName(this, tr("Save sweep"), QDir(dir).filePath(name),
+                                                     "AntScope2 (*.asd)");
+    if (path.isEmpty())
+        return;
+    s.setValue("CableTdr/lastPath", path);
+    CableTdrFile f;
+    f.sweep = session.sweep();
+    f.low = session.lowPoint();
+    f.vf = session.analysis().vf;
+    f.z0 = session.analysis().z0;
+    f.cable = m_cableTdrPanel->cableName();
+    f.lengthM = m_cableTdrPanel->lengthHintM();
+    f.analyzer = m_analyzer->getModelString();
+    const tdr::CableTdrSession::Device dev = m_cableTdr->device();
+    if (m_analyzer->connectionType() != ReDeviceInfo::WRONG) {
+        f.minKHz = dev.minHz / 1000;
+        f.maxKHz = dev.maxHz / 1000;
+    }
+    QString err;
+    if (!f.write(path, &err))
+        g_showMessageBox(this, QMessageBox::Warning, tr("Save sweep"), tr("Cannot save the file: %1").arg(err));
+}
+
+void MainWindow::printCableTdr()
+{
+    // the Print dialog of the other tabs (print, PDF, PNG), with the curves of the Cable TDR chart:
+    // impulse and step on the left axis, |Z| on the right, the kept sweeps; no bands, no markers
+    if (m_cableTdrView == nullptr || !m_cableTdr->session().hasResult())
+        return;
+    QCustomPlot* plot = m_cableTdrView->plot();
+    m_print = new Print();
+    m_print->setAttribute(Qt::WA_DeleteOnClose);
+    m_print->updateMarkers(0, 0, {});
+    m_print->setName("TDR");
+    m_print->setRange(plot);
+    m_print->setRange_yAxis2(plot->yAxis2->range());
+    m_print->setLabel(plot->xAxis->label(), plot->yAxis->label());
+    m_print->setLabel2(plot->yAxis2->label());
+    for (int i = 0; i < plot->graphCount(); ++i) {
+        QCPGraph* g = plot->graph(i);
+        if (!g->visible() || g->data()->isEmpty())
+            continue;
+        if (g->valueAxis() == plot->yAxis2)
+            m_print->setDataAxis2(g->data(), g->pen(), g->name());
+        else
+            m_print->setData(g->data(), g->pen(), g->name());
+    }
+    m_print->setRange(plot);                       // setData() rescales: back to the range shown
+    m_print->setRange_yAxis2(plot->yAxis2->range());
+
+    AnalyzerParameters* param = AnalyzerParameters::current();
+    const QString model = CustomAnalyzer::customized() ? CustomAnalyzer::currentPrototype()
+                                                       : (param == nullptr ? QString() : param->name());
+    QStringList head;
+    if (!model.isEmpty())
+        head << model;
+    head << QDateTime::currentDateTime().toString("dd.MM.yyyy-hh:mm");
+    head << tr("Cable TDR") + (m_cableTdrSweepName.isEmpty() ? QString() : " " + m_cableTdrSweepName);
+    m_print->setHead(head.join(", "));
+    // the result as shown, in the comment (printed under the chart, can be edited before printing)
+    m_print->setComment(m_cableTdrPanel->resultText());
+    m_print->setLegendAlignment(Qt::AlignTop | Qt::AlignLeft);   // as on the tab
+    m_print->exec();
+}
+
+bool MainWindow::isCableTdrTab() const
+{
+    return m_tab_cabletdr != nullptr && ui->tabWidget->currentWidget() == m_tab_cabletdr;
+}
+
+
+void MainWindow::updateCableTdrPrintButton()
+{
+    if (m_cableTdrPanel == nullptr || m_cableTdrPanel->isHidden())
+        return;
+    m_cableTdrForcingButtons = true;
+    ui->printBtn->setEnabled(m_cableTdr->session().hasResult() && !m_cableTdr->busy());
+    m_cableTdrForcingButtons = false;
+}
+
+void MainWindow::onCableTdrButtonEnabledChange(QWidget* w)
+{
+    if (m_cableTdrForcingButtons || m_cableTdrPanel == nullptr || m_cableTdrPanel->isHidden())
+        return;
+    for (auto& b : m_cableTdrSavedButtons)
+        if (b.first == w)
+            b.second = w->isEnabled();
+    if (w == ui->printBtn) {                       // Print prints the Cable TDR chart here
+        updateCableTdrPrintButton();
+        return;
+    }
+    if (w->isEnabled()) {
+        m_cableTdrForcingButtons = true;
+        w->setEnabled(false);
+        m_cableTdrForcingButtons = false;
+    }
+}
+
+void MainWindow::updateRightPanel()
+{
+    if (m_cableTdrPanel == nullptr)
+        return;
+    const bool tdr = isCableTdrTab();
+    if (tdr == !m_cableTdrPanel->isHidden())   // isVisible() is false before the window is shown
+        return;
+    if (tdr) {
+        // the analyzer is for Cable TDR now: a continuous SWR sweep cannot be stopped from here
+        if (m_isContinuos && ui->continuousStartBtn->isChecked()) {
+            ui->continuousStartBtn->setChecked(false);
+            on_continuousStartBtn_clicked(false);
+        }
+        m_cableTdrSavedButtons.clear();
+        m_cableTdrForcingButtons = true;
+        for (QWidget* w : {static_cast<QWidget*>(ui->exportBtn), static_cast<QWidget*>(ui->importBtn),
+                           static_cast<QWidget*>(ui->printBtn), static_cast<QWidget*>(ui->analyzerDataBtn)}) {
+            m_cableTdrSavedButtons.append(qMakePair(w, w->isEnabled()));
+            w->setEnabled(false);
+        }
+        m_cableTdrForcingButtons = false;
+    } else {
+        // the TDR sweeps go through the same analyzer: leaving the tab stops them
+        m_cableTdr->stop();
+        m_cableTdrForcingButtons = true;
+        for (const auto& b : m_cableTdrSavedButtons)
+            b.first->setEnabled(b.second);
+        m_cableTdrForcingButtons = false;
+        m_cableTdrSavedButtons.clear();
+    }
+    ui->groupBox_Fq->setVisible(!tdr);
+    ui->groupBox_Run->setVisible(!tdr);
+    ui->groupBox_Presets->setVisible(!tdr);
+    ui->groupBox_Measure->setVisible(!tdr);
+    m_cableTdrPanel->setVisible(tdr);
+    if (tdr) {
+        m_cableTdrPanel->refresh();
+        updateCableTdrPrintButton();
+    }
+    updateHintsFocus();
+}
+
+bool MainWindow::isTabDisabled(const QString& tab_name) const
+{
+    if (tab_name == "tab_s21")
+        return true;
+    if (tab_name == "tab_user" && !g_developerMode)
+        return true;
+    if (tab_name == "tab_tdr" && m_tdrV1Off)
+        return true;
+    return false;
+}
+
 void MainWindow::on_pressF1 ()
 {
-    ui->tabWidget->setCurrentIndex(0);
+    selectTabByKey(0);
 }
 
 void MainWindow::on_pressF2 ()
 {
-    ui->tabWidget->setCurrentIndex(1);
+    selectTabByKey(1);
 }
 
 void MainWindow::on_pressF3 ()
 {
-    ui->tabWidget->setCurrentIndex(2);
+    selectTabByKey(2);
 }
 
 void MainWindow::on_pressF4 ()
 {
-    ui->tabWidget->setCurrentIndex(3);
+    selectTabByKey(3);
 }
 
 void MainWindow::on_pressF5 ()
 {
-    ui->tabWidget->setCurrentIndex(4);
+    selectTabByKey(4);
 }
 
 void MainWindow::on_pressF6 ()
 {
-    ui->tabWidget->setCurrentIndex(5);
+    selectTabByKey(5);
 }
 
 void MainWindow::on_pressF7 ()
 {
-    ui->tabWidget->setCurrentIndex(6);
+    selectTabByKey(6);
 }
 
 void MainWindow::on_pressEsc ()
@@ -1191,6 +1557,10 @@ void MainWindow::on_pressEsc ()
 
 void MainWindow::on_pressF9 ()
 {
+    if (isCableTdrTab()) {
+        m_cableTdrPanel->measureOrStop();
+        return;
+    }
     if (!ui->singleStart->isEnabled())
         return;
     emit on_singleStart_clicked();
@@ -1432,8 +1802,8 @@ void MainWindow::on_pressPlus ()
         m_swrWidget->xAxis->setRange(m_rlWidget->xAxis->range());
         m_phaseWidget->xAxis->setRange(m_rlWidget->xAxis->range());
         m_rsWidget->xAxis->setRange(m_rlWidget->xAxis->range());
-        m_rlWidget->xAxis->setRange(m_userWidget->xAxis->range());
-        m_s21Widget->xAxis->setRange(m_userWidget->xAxis->range());
+        m_rpWidget->xAxis->setRange(m_rlWidget->xAxis->range());
+        m_s21Widget->xAxis->setRange(m_rlWidget->xAxis->range());
         if (g_developerMode && m_userWidget != nullptr) {
             m_userWidget->xAxis->setRange(m_rlWidget->xAxis->range());
         }
@@ -3991,6 +4361,16 @@ void MainWindow::createTabs (QString sequence)
             ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_s21), QApplication::translate("MainWindow", "S21", 0));
             m_mapWidgets.insert(QStringLiteral("s21_widget"), m_s21Widget);
         }
+        if (tab == "tab_cabletdr") {
+            m_tab_cabletdr = new QWidget();
+            m_tab_cabletdr->setObjectName(QStringLiteral("tab_cabletdr"));
+            QHBoxLayout* layout = new QHBoxLayout(m_tab_cabletdr);
+            layout->setContentsMargins(0, 0, 0, 0);
+            m_cableTdrView = new CableTdrView(m_tab_cabletdr);
+            layout->addWidget(m_cableTdrView);
+            ui->tabWidget->addTab(m_tab_cabletdr, QString());
+            ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_cabletdr), tr("Cable TDR"));
+        }
         if (tab == "tab_tdr") {
             m_tab_tdr = new GLWidget();
             m_tab_tdr->setObjectName(QStringLiteral("tab_tdr"));
@@ -4090,6 +4470,9 @@ void MainWindow::createTabs (QString sequence)
 #endif
     // S21 not implemented yet
     ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(m_tab_s21), false);
+    // old TDR tab: replaced by Cable TDR (fl_TDRv1_off)
+    if (m_tdrV1Off && m_tab_tdr != nullptr)
+        ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(m_tab_tdr), false);
 
     QString path = Settings::setIniFile();
     QSettings set(path, QSettings::IniFormat);
@@ -4266,6 +4649,7 @@ void MainWindow::on_tabWidget_currentChanged(int index)
 {
     Q_UNUSED(index)
     QString str = ui->tabWidget->currentWidget()->objectName();
+    updateRightPanel();
     updateGraph();
     emit currentTab (str);    
     QTimer::singleShot(20, m_markers, SLOT(redraw()));
@@ -4820,6 +5204,8 @@ void MainWindow::resizeEvent(QResizeEvent * e)
 {
     resizeWnd();
     QMainWindow::resizeEvent(e);
+    // the hint and the marker table stay inside a smaller window (PopUp/MarkersPopUp::applyGeometry)
+    emit mainWindowPos(this->x(), this->y());
 }
 
 void MainWindow::resizeWnd(void)
@@ -4965,6 +5351,8 @@ void MainWindow::on_settingsBtn_clicked()
 
     connect(m_calibration,SIGNAL(progress(int, int)),
             m_settingsDialog,SLOT(on_percentCalibrationChanged(qint32,qint32)));
+    connect(m_settingsDialog, &Settings::cancelCalibration, m_calibration, &Calibration::on_cancelCalibration);
+    connect(m_calibration, &Calibration::stopped, m_settingsDialog, &Settings::on_calibrationStopped);
 
     connect(m_analyzer, SIGNAL(updatePercentChanged(qint32)),
             m_settingsDialog,SLOT(on_percentChanged(qint32)));
@@ -5261,6 +5649,10 @@ void MainWindow::on_printBtn_clicked()
 {
     if (isMeasuring())
         return;
+    if (isCableTdrTab()) {
+        printCableTdr();
+        return;
+    }
 
     QString name = ui->tabWidget->currentWidget()->objectName();
     if (name == "tab_multi") {
@@ -5593,6 +5985,16 @@ void MainWindow::on_importBtn_clicked()
 void MainWindow::on_changeMeasureSystemMetric (bool state)
 {
     m_measureSystemMetric = state;
+    if (m_cableTdrPanel != nullptr) {
+        m_cableTdrPanel->setMetric(state);
+        if (m_cableTdrView != nullptr && m_cableTdr->session().hasResult())
+        {
+            const double cursor = m_cableTdrView->cursorM();   // keep the cursor where it was
+            m_cableTdrView->showAnalysis(m_cableTdr->session().analysis(), state, m_cableTdrPanel->lengthHintM());
+            if (cursor >= 0)
+                m_cableTdrView->setCursorM(cursor);
+        }
+    }
 }
 
 void MainWindow::on_Z0Changed(double _Z0)
@@ -5968,7 +6370,7 @@ void MainWindow::on_antScopeAutoUpdateStateChanged(bool state)
 void MainWindow::on_1secTimerTick()
 {
     QString str = ui->tabWidget->currentWidget()->objectName();
-    if(str == "tab_tdr" || str == "tab_smith")
+    if(str == "tab_tdr" || str == "tab_smith" || str == "tab_cabletdr")
     {
         m_measurements->hideGraphBriefHint();
         return;
@@ -6012,16 +6414,14 @@ bool MainWindow::loadLanguage(QString locale)
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_rp), QApplication::translate("MainWindow", "Z=R||+jX", 0));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_rl), QApplication::translate("MainWindow", "RL", 0));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_tdr), QApplication::translate("MainWindow", "TDR", 0));
+    if (m_tab_cabletdr != nullptr)
+        ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_cabletdr), tr("Cable TDR"));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_s21), QApplication::translate("MainWindow", "S21", 0));
     ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_smith), QApplication::translate("MainWindow", "Smith", 0));
     if (g_developerMode)
         ui->tabWidget->setTabText(ui->tabWidget->indexOf(m_tab_user), QApplication::translate("MainWindow", "User defined", 0));
 
-    for (int i=0; i<ui->tabWidget->count(); i++)
-    {
-        QString tooltip = QString(tr("Press F%1")).arg(i+1);
-        ui->tabWidget->setTabToolTip(i, tooltip);
-    }
+    updateTabTooltips();
 
     if (m_settingsDialog != nullptr)
         m_settingsDialog->on_translate();
@@ -6687,6 +7087,7 @@ void MainWindow::toMultiTab(int tab_index)
     ui->tabWidget->setTabVisible(tab_index, false);
     ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(m_tab_multi), true);
     ui->printBtn->setEnabled(false);
+    updateTabTooltips();
 //    ui->tabWidget->widget(tab_index)->setVisible(false);
 //    ui->tabWidget->widget(ui->tabWidget->indexOf(m_tab_multi))->setVisible(true);
 }
@@ -6707,6 +7108,7 @@ void MainWindow::fromMultiTab(int tab_index)  // ???? tab_index ????
     if (m_multiTabData.tabs.isEmpty())
         ui->tabWidget->setTabVisible(ui->tabWidget->indexOf(m_tab_multi), false);
         ui->printBtn->setEnabled(true);
+    updateTabTooltips();
         //ui->tabWidget->widget(ui->tabWidget->indexOf(m_tab_multi))->setVisible(false);
 }
 
@@ -6716,9 +7118,7 @@ QMenu& MainWindow::menuMultiTab(QMenu &menu)
     for (int i=0; i<ui->tabWidget->count(); i++) {
         QString tab_name = ui->tabWidget->widget(i)->objectName();
         if (tab_name != "tab_multi") {
-            if (!g_developerMode && tab_name == "tab_user")
-                continue;
-            if (tab_name == "tab_s21")
+            if (isTabOutOfMultiTab(tab_name))
                 continue;
             tab_title[tab_name] = QPair<int, QString>(i, ui->tabWidget->tabText(i));
         }
@@ -6841,9 +7241,7 @@ void MainWindow::restoreMultitab(const QString& tabs)
     if (!tabs.isEmpty()) {
         QStringList list = tabs.split(',', Qt::SkipEmptyParts);
         foreach (auto tab_name, list) {
-            if (tab_name == "tab_user" && !g_developerMode)
-                continue;
-            if (tab_name == "tab_s21")
+            if (isTabOutOfMultiTab(tab_name))
                 continue;
             for (int idx = 0; idx<ui->tabWidget->count(); idx++) {
                 if (ui->tabWidget->widget(idx)->objectName() == tab_name) {
@@ -6885,6 +7283,109 @@ void MainWindow::on_selectDeviceDialog()
    m_selectDeviceDialogOpen = false;
    closeSettingsDialog();
    ui->settingsBtn->setEnabled(true);
+}
+
+void MainWindow::reconnectAfterReboot(const QString& serial)
+{
+    static const int POLL_MS = 500;         // HID device list
+    static const int SETTLE_MS = 1000;      // after it appeared, before connecting
+    static const int DEVICE_TIMEOUT_MS = 20000;
+    static const int LICENSE_TIMEOUT_MS = 10000;
+
+    struct State {
+        QElapsedTimer elapsed;
+        bool connecting = false;            // waiting the settle time or the license
+        bool done = false;
+    };
+    auto st = std::make_shared<State>();
+    st->elapsed.start();
+    QTimer* poll = new QTimer(this);
+
+    auto finish = [=](bool connected, const QString& license) {
+        if (st->done)
+            return;
+        st->done = true;
+        poll->stop();
+        poll->deleteLater();
+        emit reconnectAfterRebootFinished(connected, license);
+    };
+
+    connect(poll, &QTimer::timeout, this, [=]() {
+        if (st->done || st->connecting)
+            return;
+        if (st->elapsed.elapsed() > DEVICE_TIMEOUT_MS) {
+            qInfo() << "MainWindow::reconnectAfterReboot: not back in time" << serial;
+            finish(false, QString());
+            return;
+        }
+        bool found = false;
+        struct hid_device_info* devs = hid_enumerate(RE_VID, RE_PID);
+        for (struct hid_device_info* d = devs; d != nullptr; d = d->next) {
+            if (d->serial_number != nullptr && QString::fromWCharArray(d->serial_number) == serial) {
+                found = true;
+                break;
+            }
+        }
+        hid_free_enumeration(devs);
+        if (!found)
+            return;
+        st->connecting = true;
+        QTimer::singleShot(SETTLE_MS, this, [=]() {
+            if (st->done)
+                return;
+            // connect to the saved selection directly: on_refreshConnection() would open the
+            // device selection dialog on failure, which then takes the input focus over the
+            // message about the license; here a failure only means: try again until the deadline
+            bool ok = false;
+            AnalyzerParameters* ap = AnalyzerParameters::byName(SelectionParameters::selected.name);
+            if (ap != nullptr) {
+                SelectionParameters::selected.modelIndex = ap->index();
+                AnalyzerParameters::setCurrent(ap);
+                ok = m_analyzer->refreshConnection();
+            }
+            if (!ok) {
+                qInfo() << "MainWindow::reconnectAfterReboot: connect failed, retrying";
+                st->connecting = false;
+                return;
+            }
+            // the license is in FULLINFO, read after the connection
+            auto conn = std::make_shared<QMetaObject::Connection>();
+            *conn = connect(m_analyzer, &AnalyzerPro::licenseRead, this, [=](QString license) {
+                disconnect(*conn);
+                finish(true, license);
+            });
+            QTimer::singleShot(LICENSE_TIMEOUT_MS, this, [=]() {
+                disconnect(*conn);
+                finish(false, QString());
+            });
+        });
+    });
+    poll->start(POLL_MS);
+}
+
+QRect MainWindow::visibleGeometry(const QRect& saved) const
+{
+    // The window is restored where it was closed. If that place is on no screen any more - it
+    // was on the second monitor, which is now off or duplicates the first one - the window
+    // opened outside every screen and could not be seen or reached. It must at least show its
+    // title bar on a screen, so that it can be moved: otherwise it goes to the primary screen,
+    // keeping its size where it fits.
+    static const int TITLE_BAR = 32;    // the frame above the client area
+    static const int GRIP = 100;        // width of title bar that must be on a screen
+    const QRect titleBar(saved.left(), saved.top() - TITLE_BAR, saved.width(), TITLE_BAR);
+    for (QScreen* screen : QGuiApplication::screens()) {
+        const QRect visible = screen->availableGeometry().intersected(titleBar);
+        if (visible.width() >= qMin(GRIP, saved.width()) && visible.height() > 0)
+            return saved;
+    }
+    QScreen* primary = QGuiApplication::primaryScreen();
+    if (primary == nullptr)
+        return saved;
+    const QRect area = primary->availableGeometry().adjusted(0, TITLE_BAR, 0, 0);
+    QRect r(QPoint(0, 0), saved.size().boundedTo(area.size()));
+    r.moveCenter(area.center());
+    qInfo() << "MainWindow: saved geometry" << saved << "is on no screen, moved to" << r;
+    return r;
 }
 
 void MainWindow::on_refreshConnection()

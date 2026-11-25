@@ -31,3 +31,11 @@ release/
 debug/
 Images/
 PDFs/
+
+# 20261019_it : qmake-generated files in the repository root
+/Makefile
+/Makefile.Debug
+/Makefile.Release
+/.qmake.stash
+/AntScope2_resource.rc
+/build/

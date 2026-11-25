@@ -227,6 +227,330 @@ Please try later.</source>
     </message>
 </context>
 <context>
+    <name>CableTdrPanel</name>
+    <message>
+        <source>Cable</source>
+        <translation>Кабель</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>невідома</translation>
+    </message>
+    <message>
+        <source>VF</source>
+        <translation>VF</translation>
+    </message>
+    <message>
+        <source>Fast</source>
+        <translation>Швидко</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Звичайно</translation>
+    </message>
+    <message>
+        <source>Fine</source>
+        <translation>Точно</translation>
+    </message>
+    <message>
+        <source>Fast: up to 256 points</source>
+        <translation>Швидко: до 256 точок</translation>
+    </message>
+    <message>
+        <source>Normal: up to 512 points</source>
+        <translation>Звичайно: до 512 точок</translation>
+    </message>
+    <message>
+        <source>Fine: up to 1000 points (longer sweep)</source>
+        <translation>Точно: до 1000 точок (довша розгортка)</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Якість</translation>
+    </message>
+    <message>
+        <source>Plan</source>
+        <translation>План</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Результат</translation>
+    </message>
+    <message>
+        <source>Find VF</source>
+        <translation>Визначити VF</translation>
+    </message>
+    <message>
+        <source>Comparison</source>
+        <translation>Порівняння</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Залишити</translation>
+    </message>
+    <message>
+        <source>Keep for comparison: the sweep stays on the chart as a dashed step response (up to %1, recalculated with the current VF)</source>
+        <translation>Залишити для порівняння: розгортка лишається на графіку пунктирною перехідною функцією (до %1, перераховується з поточним VF)</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистити</translation>
+    </message>
+    <message>
+        <source>Clear comparison</source>
+        <translation>Очистити порівняння</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Відкрити</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Зберегти</translation>
+    </message>
+    <message>
+        <source>Save the sweep as .asd: it opens here, in the AntScope2 measurements and in AntScope for Android / iOS</source>
+        <translation>Зберегти розгортку як .asd: вона відкривається тут, у вимірюваннях AntScope2 і в AntScope для Android / iOS</translation>
+    </message>
+    <message>
+        <source>— own (enter VF) —</source>
+        <translation>— власний (ввести VF) —</translation>
+    </message>
+    <message>
+        <source>Ideal %1-Ohm cable</source>
+        <translation>Ідеальний кабель %1 Ом</translation>
+    </message>
+    <message>
+        <source>Length, %1</source>
+        <translation>Довжина, %1</translation>
+    </message>
+    <message>
+        <source>Z0 %1 Ω · VF %2</source>
+        <translation>Z0 %1 Ом · VF %2</translation>
+    </message>
+    <message>
+        <source>Own cable: Z0 50 Ω, VF entered here or found with Find VF.</source>
+        <translation>Власний кабель: Z0 50 Ом, VF вводиться тут або визначається через «Визначити VF».</translation>
+    </message>
+    <message>
+        <source>m</source>
+        <translation>м</translation>
+    </message>
+    <message>
+        <source>ft</source>
+        <translation>фт</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 с</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 хв</translation>
+    </message>
+    <message>
+        <source>Range %1 %3 · resolution ≈ %2 %3</source>
+        <translation>Діапазон %1 %3 · розділення ≈ %2 %3</translation>
+    </message>
+    <message>
+        <source>%1 points · ≈ %2</source>
+        <translation>%1 точок · ≈ %2</translation>
+    </message>
+    <message>
+        <source>Range extended to keep at least %1 points</source>
+        <translation>Діапазон збільшено, щоб було щонайменше %1 точок</translation>
+    </message>
+    <message>
+        <source>Resolution is limited by the analyzer frequency</source>
+        <translation>Розділення обмежене частотою аналізатора</translation>
+    </message>
+    <message>
+        <source>As in %1 mode: analyzer frequency limit</source>
+        <translation>Як у режимі «%1»: межа частоти аналізатора</translation>
+    </message>
+    <message>
+        <source>Longer than the analyzer can measure</source>
+        <translation>Довше, ніж може виміряти аналізатор</translation>
+    </message>
+    <message>
+        <source>No analyzer connected.</source>
+        <translation>Аналізатор не підключено.</translation>
+    </message>
+    <message>
+        <source>Cable TDR is not available for NanoVNA.</source>
+        <translation>TDR кабелю недоступний для NanoVNA.</translation>
+    </message>
+    <message>
+        <source>First the cable end is found, then a fine pass</source>
+        <translation>Спершу пошук кінця кабелю, потім точно</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>Виміряти</translation>
+    </message>
+    <message>
+        <source>Stop the measurement (F9)</source>
+        <translation>Зупинити вимірювання (F9)</translation>
+    </message>
+    <message>
+        <source>Measure the cable (F9)</source>
+        <translation>Виміряти кабель (F9)</translation>
+    </message>
+    <message>
+        <source>Looking for the cable end…</source>
+        <translation>Пошук кінця кабелю…</translation>
+    </message>
+    <message>
+        <source>Looking for the end: %1 / %2</source>
+        <translation>Пошук кінця: %1 / %2</translation>
+    </message>
+    <message>
+        <source>Measuring: %1 / %2</source>
+        <translation>Вимірювання: %1 / %2</translation>
+    </message>
+    <message>
+        <source> · ≈ %1 left</source>
+        <translation> · залишилось ≈ %1</translation>
+    </message>
+    <message>
+        <source>Too few points for TDR: %1 (at least %2)</source>
+        <translation>Замало точок для TDR: %1 (потрібно щонайменше %2)</translation>
+    </message>
+    <message>
+        <source>Run a measurement first</source>
+        <translation>Спершу виконайте вимірювання</translation>
+    </message>
+    <message>
+        <source>The end is closer than %1 %2: shorter than this analyzer resolves at this range</source>
+        <translation>Кінець ближче за %1 %2: коротше, ніж цей аналізатор розрізняє в цьому діапазоні</translation>
+    </message>
+    <message>
+        <source>No clear reflection: the end is matched or the loss is too high. To find VF, leave the cable end open or short it.</source>
+        <translation>Чіткого відбиття немає: кінець узгоджений або втрати надто великі. Для визначення VF розімкніть або замкніть кінець кабелю.</translation>
+    </message>
+    <message>
+        <source>OPEN</source>
+        <translation>OPEN</translation>
+    </message>
+    <message>
+        <source>SHORT</source>
+        <translation>SHORT</translation>
+    </message>
+    <message>
+        <source>load</source>
+        <translation>навантаження</translation>
+    </message>
+    <message>
+        <source>complex: C, L or antenna</source>
+        <translation>складне: C, L або антена</translation>
+    </message>
+    <message>
+        <source>Cable end: %1 %5 (%2, Γ %3) · in air %4 %5</source>
+        <translation>Кінець кабелю: %1 %5 (%2, Γ %3) · у повітрі %4 %5</translation>
+    </message>
+    <message>
+        <source>Reflection: %1 %5 (%2, Γ %3) · in air %4 %5</source>
+        <translation>Відбиття: %1 %5 (%2, Γ %3) · у повітрі %4 %5</translation>
+    </message>
+    <message>
+        <source>Earlier reflection: %1 %4 (step %2) · in air %3 %4</source>
+        <translation>Перше відбиття: %1 %4 (сходинка %2) · у повітрі %3 %4</translation>
+    </message>
+    <message>
+        <source>Find VF needs the cable end OPEN or SHORT: disconnect the load or antenna and measure again.</source>
+        <translation>Для визначення VF кінець кабелю має бути розімкнений (OPEN) або замкнений (SHORT): від’єднайте навантаження чи антену й повторіть вимірювання.</translation>
+    </message>
+    <message>
+        <source>Known cable length, %1 (end OPEN or SHORT):</source>
+        <translation>Відома довжина кабелю, %1 (кінець OPEN або SHORT):</translation>
+    </message>
+    <message>
+        <source>VF = %1 is not possible: check the length.</source>
+        <translation>VF = %1 неможливий: перевірте довжину.</translation>
+    </message>
+    <message>
+        <source>VF = %1 (was %2)
+Length measured with the old VF: %3 %4</source>
+        <translation>VF = %1 (було %2)
+Довжина з попереднім VF: %3 %4</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Застосувати</translation>
+    </message>
+    <message>
+        <source>Keep a sweep to compare it with the next ones</source>
+        <translation>Залиште розгортку, щоб порівняти її з наступними</translation>
+    </message>
+    <message>
+        <source>Opened: %1</source>
+        <translation>Відкрито: %1</translation>
+    </message>
+    <message>
+        <source>Open sweep… (.asd from AntScope2, AntScope for Android or iOS)</source>
+        <translation>Відкрити розгортку… (.asd з AntScope2, AntScope для Android чи iOS)</translation>
+    </message>
+    <message>
+        <source>Distances are measured from the analyzer connector</source>
+        <translation>Відстані відраховуються від роз’єму аналізатора</translation>
+    </message>
+</context>
+<context>
+    <name>CableTdrView</name>
+    <message>
+        <source>Click or drag: cursor · Left / Right: move it · mouse wheel: zoom · double click: whole range</source>
+        <translation>Клацання або перетягування: курсор · ← / →: зсунути його · коліщатко миші: масштаб · подвійне клацання: увесь діапазон</translation>
+    </message>
+    <message>
+        <source>Impulse response</source>
+        <translation>Вагова функція</translation>
+    </message>
+    <message>
+        <source>Step response</source>
+        <translation>Перехідна функція</translation>
+    </message>
+    <message>
+        <source>|Z|, Ohm</source>
+        <translation>|Z|, Ом</translation>
+    </message>
+    <message>
+        <source>Reflection</source>
+        <translation>Відбиття</translation>
+    </message>
+    <message>
+        <source>Measuring… (the previous result is drawn in grey)</source>
+        <translation>Вимірювання… (попередній результат показано сірим)</translation>
+    </message>
+    <message>
+        <source>Choose the cable on the right and press Measure (F9).</source>
+        <translation>Оберіть кабель праворуч і натисніть «Виміряти» (F9).</translation>
+    </message>
+    <message>
+        <source>Distance, m</source>
+        <translation>Відстань, м</translation>
+    </message>
+    <message>
+        <source>Distance, ft</source>
+        <translation>Відстань, фт</translation>
+    </message>
+    <message>
+        <source>m</source>
+        <translation>м</translation>
+    </message>
+    <message>
+        <source>ft</source>
+        <translation>фт</translation>
+    </message>
+    <message>
+        <source>Distance %1 %7 (in air %2 %7) · time %3 ns    Impulse %4 · step %5 · |Z| %6 Ω</source>
+        <translation>Відстань %1 %7 (у повітрі %2 %7) · час %3 нс    Вагова %4 · перехідна %5 · |Z| %6 Ом</translation>
+    </message>
+</context>
+<context>
     <name>Calibration</name>
     <message>
         <location filename="calibration.cpp" line="57"/>
@@ -265,6 +589,12 @@ Please try later.</source>
         <location filename="calibration.cpp" line="226"/>
         <source>Calibration finished!</source>
         <translation>Калібрування завершено!</translation>
+    </message>
+    <message>
+        <source>The analyzer sent no data for %1 s, the calibration step is cancelled.
+Check the connection of the analyzer and start the step again.</source>
+        <translation>Аналізатор не надсилав даних %1 с, крок калібрування скасовано.
+Перевірте підключення аналізатора й запустіть крок знову.</translation>
     </message>
 </context>
 <context>
@@ -382,6 +712,221 @@ Please try later.</source>
         <location filename="analyzer/updater/hidfirmwareupdater.cpp" line="130"/>
         <source>Bootloader has returned BL_CMD_ERROR.</source>
         <translation>Завантажувач повернув BL_CMD_ERROR.</translation>
+    </message>
+</context>
+<context>
+    <name>LicenseAgent</name>
+    <message>
+        <source>Timeout</source>
+        <translation>Тайм-аут</translation>
+    </message>
+    <message>
+        <source>Network timeout</source>
+        <translation>Тайм-аут мережі</translation>
+    </message>
+    <message>
+        <source>Register application</source>
+        <translation>Реєстрація програми</translation>
+    </message>
+    <message>
+        <source>Waiting for email confirmation...</source>
+        <translation>Очікування підтвердження e-mail...</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Прилад</translation>
+    </message>
+    <message>
+        <source>Serial number</source>
+        <translation>Серійний номер</translation>
+    </message>
+    <message>
+        <source>License name</source>
+        <translation>Назва ліцензії</translation>
+    </message>
+    <message>
+        <source>License key</source>
+        <translation>Ключ ліцензії</translation>
+    </message>
+    <message>
+        <source>Update license</source>
+        <translation>Оновлення ліцензії</translation>
+    </message>
+    <message>
+        <source>Enter key</source>
+        <translation>Введіть ключ</translation>
+    </message>
+    <message>
+        <source>License update needs the analyzer connected over USB.</source>
+        <translation>Для оновлення ліцензії аналізатор має бути підключений через USB.</translation>
+    </message>
+    <message>
+        <source>Ok</source>
+        <translation>Гаразд</translation>
+    </message>
+    <message>
+        <source>Request status B16</source>
+        <translation>Запит стану B16</translation>
+    </message>
+    <message>
+        <source>Something went wrong</source>
+        <translation>Щось пішло не так</translation>
+    </message>
+    <message>
+        <source>Certificate problem: </source>
+        <translation>Проблема із сертифікатом: </translation>
+    </message>
+    <message>
+        <source>Network error.</source>
+        <translation>Помилка мережі.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
+    <message>
+        <source>Registration was successful</source>
+        <translation>Реєстрацію виконано</translation>
+    </message>
+    <message>
+        <source>Device name </source>
+        <translation>Прилад </translation>
+    </message>
+    <message>
+        <source>
+Serial number </source>
+        <translation>
+Серійний номер </translation>
+    </message>
+    <message>
+        <source>
+License name </source>
+        <translation>
+Ліцензія </translation>
+    </message>
+    <message>
+        <source>Device info</source>
+        <translation>Відомості про прилад</translation>
+    </message>
+    <message>
+        <source>User Data update</source>
+        <translation>Оновити дані користувача</translation>
+    </message>
+    <message>
+        <source>Register device</source>
+        <translation>Реєстрація приладу</translation>
+    </message>
+    <message>
+        <source>Registration...</source>
+        <translation>Реєстрація...</translation>
+    </message>
+    <message>
+        <source>
+Purchrge date: </source>
+        <translation>
+Дата купівлі: </translation>
+    </message>
+    <message>
+        <source>
+Registration date: </source>
+        <translation>
+Дата реєстрації: </translation>
+    </message>
+    <message>
+        <source>Update user data</source>
+        <translation>Оновлення даних користувача</translation>
+    </message>
+    <message>
+        <source>Device name: </source>
+        <translation>Прилад: </translation>
+    </message>
+    <message>
+        <source>Serial number: </source>
+        <translation>Серійний номер: </translation>
+    </message>
+    <message>
+        <source>License name: </source>
+        <translation>Ліцензія: </translation>
+    </message>
+    <message>
+        <source>Purcharge date: </source>
+        <translation>Дата купівлі: </translation>
+    </message>
+    <message>
+        <source>Registration date: </source>
+        <translation>Дата реєстрації: </translation>
+    </message>
+    <message>
+        <source>Registration was successful
+</source>
+        <translation>Реєстрацію виконано
+</translation>
+    </message>
+    <message>
+        <source>Wait for eMail confirmation...</source>
+        <translation>Очікування підтвердження e-mail...</translation>
+    </message>
+    <message>
+        <source>Registration failed</source>
+        <translation>Реєстрація не вдалася</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Спробувати ще раз</translation>
+    </message>
+    <message>
+        <source>eMail is not confirmed</source>
+        <translation>E-mail не підтверджено</translation>
+    </message>
+    <message>
+        <source>License updating...</source>
+        <translation>Оновлення ліцензії...</translation>
+    </message>
+    <message>
+        <source>The update will not work until support is contacted</source>
+        <translation>Оновлення неможливе, доки ви не звернетеся до служби підтримки</translation>
+    </message>
+    <message>
+        <source>License renewal</source>
+        <translation>Оновлення ліцензії</translation>
+    </message>
+    <message>
+        <source>The license update was successful.
+
+The analyzer is restarting...</source>
+        <translation>Ліцензію оновлено.
+
+Аналізатор перезапускається...</translation>
+    </message>
+    <message>
+        <source>The license update was successful.
+
+The analyzer is connected again.
+License: %1</source>
+        <translation>Ліцензію оновлено.
+
+Аналізатор знову підключено.
+Ліцензія: %1</translation>
+    </message>
+    <message>
+        <source>The license update was successful</source>
+        <translation>Ліцензію оновлено</translation>
+    </message>
+    <message>
+        <source>You should reconnect analyzer.</source>
+        <translation>Перепідключіть аналізатор.</translation>
+    </message>
+    <message>
+        <source>Match license</source>
+        <translation>Ліцензія Match</translation>
+    </message>
+    <message>
+        <source>Connect the analyzer first.</source>
+        <translation>Спершу підключіть аналізатор.</translation>
     </message>
 </context>
 <context>
@@ -865,6 +1410,46 @@ Right-click an item to change color</source>
         <source>Measurement ERROR!</source>
         <translation type="vanished">Помилка вимірювання!</translation>
     </message>
+    <message>
+        <source>Up to %1 sweeps can be compared: the oldest one was removed</source>
+        <translation>Порівнювати можна до %1 розгорток: найстарішу прибрано</translation>
+    </message>
+    <message>
+        <source>Open sweep</source>
+        <translation>Відкрити розгортку</translation>
+    </message>
+    <message>
+        <source>Cannot read this file as a sweep (.asd)</source>
+        <translation>Цей файл не вдалося прочитати як розгортку (.asd)</translation>
+    </message>
+    <message>
+        <source>%1: show it as the result or add it to the comparison?</source>
+        <translation>%1: показати як результат чи додати до порівняння?</translation>
+    </message>
+    <message>
+        <source>Show as result</source>
+        <translation>Показати як результат</translation>
+    </message>
+    <message>
+        <source>Add to comparison</source>
+        <translation>Додати до порівняння</translation>
+    </message>
+    <message>
+        <source>Kept for comparison: %1</source>
+        <translation>Для порівняння: %1</translation>
+    </message>
+    <message>
+        <source>Save sweep</source>
+        <translation>Зберегти розгортку</translation>
+    </message>
+    <message>
+        <source>Cannot save the file: %1</source>
+        <translation>Не вдалося зберегти файл: %1</translation>
+    </message>
+    <message>
+        <source>Cable TDR</source>
+        <translation>TDR кабелю</translation>
+    </message>
 </context>
 <context>
     <name>Markers</name>
@@ -1222,6 +1807,136 @@ Step response = %7
         <location filename="print.cpp" line="38"/>
         <source>Phase</source>
         <translation>Фаза</translation>
+    </message>
+</context>
+<context>
+    <name>PrivacyConsentDialog</name>
+    <message>
+        <source>Personal data processing</source>
+        <translation>Обробка персональних даних</translation>
+    </message>
+    <message>
+        <source>Data to be sent:</source>
+        <translation>Що буде надіслано:</translation>
+    </message>
+    <message>
+        <source>I agree to the processing of the data listed above for this purpose.</source>
+        <translation>Я погоджуюся на обробку наведених даних з цією метою.</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Надіслати</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>en</source>
+        <translation>uk</translation>
+    </message>
+    <message>
+        <source>to register your copy of AntScope2 and to confirm your e-mail address.</source>
+        <translation>зареєструвати ваш примірник AntScope2 і підтвердити вашу адресу e-mail.</translation>
+    </message>
+    <message>
+        <source>your name and e-mail address shown above, and the technical connection data (IP address) that every Internet request carries.</source>
+        <translation>ваше ім’я та адреса e-mail, наведені вище, а також технічні дані з’єднання (IP-адреса), які передає кожен запит в Інтернеті.</translation>
+    </message>
+    <message>
+        <source>They are kept until you ask us to delete them.</source>
+        <translation>Зберігаються, доки ви не попросите їх видалити.</translation>
+    </message>
+    <message>
+        <source>nothing is sent. All measurement functions of AntScope2 keep working; the program may remind you about registration later.</source>
+        <translation>нічого не надсилається. Усі вимірювальні функції AntScope2 працюють як і раніше; програма може пізніше нагадати про реєстрацію.</translation>
+    </message>
+    <message>
+        <source>to register your Match analyzer to you, confirm your e-mail address and provide license updates for this device.</source>
+        <translation>зареєструвати ваш аналізатор Match на вас, підтвердити адресу e-mail і надавати оновлення ліцензії для цього приладу.</translation>
+    </message>
+    <message>
+        <source>device model, serial number and license name shown above; your name, e-mail address and purchase date, which you enter in the next step; and the technical connection data (IP address) that every Internet request carries.</source>
+        <translation>модель приладу, серійний номер і назва ліцензії, наведені вище; ваше ім’я, адреса e-mail і дата купівлі, які ви введете на наступному кроці; а також технічні дані з’єднання (IP-адреса), які передає кожен запит в Інтернеті.</translation>
+    </message>
+    <message>
+        <source>They are kept for the service life of the device.</source>
+        <translation>Зберігаються протягом строку служби приладу.</translation>
+    </message>
+    <message>
+        <source>nothing is sent. The analyzer keeps working with its current license; the device is not registered and license updates for it are not available.</source>
+        <translation>нічого не надсилається. Аналізатор працює з поточною ліцензією; прилад не реєструється й оновлення ліцензії для нього недоступні.</translation>
+    </message>
+    <message>
+        <source>to check your license key and write the updated license into your Match analyzer.</source>
+        <translation>перевірити ваш ключ ліцензії й записати оновлену ліцензію в аналізатор Match.</translation>
+    </message>
+    <message>
+        <source>device model, serial number, license name and the license key shown above; during the update the device exchanges encrypted license data with the server automatically; and the technical connection data (IP address) that every Internet request carries.</source>
+        <translation>модель приладу, серійний номер, назва ліцензії й ключ, наведені вище; під час оновлення прилад автоматично обмінюється з сервером зашифрованими даними ліцензії; а також технічні дані з’єднання (IP-адреса), які передає кожен запит в Інтернеті.</translation>
+    </message>
+    <message>
+        <source>nothing is sent. The analyzer keeps working with its current license; the license is not updated.</source>
+        <translation>нічого не надсилається. Аналізатор працює з поточною ліцензією; ліцензія не оновлюється.</translation>
+    </message>
+    <message>
+        <source>Who processes your data:</source>
+        <translation>Хто обробляє дані:</translation>
+    </message>
+    <message>
+        <source>Rig Expert Ukraine Ltd., Solom’yans’ka Square, 2, 03035, Kyiv, Ukraine; tel. +380 44 353 92 42; e-mail office@rigexpert.com.</source>
+        <translation>ТОВ «Ріг Експерт Україна», 03035, м. Київ, Солом’янська пл., 2; тел. +380 44 353 92 42; e-mail office@rigexpert.com.</translation>
+    </message>
+    <message>
+        <source>Purpose:</source>
+        <translation>Мета:</translation>
+    </message>
+    <message>
+        <source>Data sent:</source>
+        <translation>Що надсилається:</translation>
+    </message>
+    <message>
+        <source>How:</source>
+        <translation>Як:</translation>
+    </message>
+    <message>
+        <source>over an encrypted (HTTPS) connection to the RigExpert registration server. The data are available to RigExpert staff and are not sold or passed to third parties for marketing.</source>
+        <translation>захищеним (HTTPS) з’єднанням на сервер реєстрації RigExpert. Дані доступні працівникам RigExpert, не продаються й не передаються третім особам для реклами.</translation>
+    </message>
+    <message>
+        <source>Your rights:</source>
+        <translation>Ваші права:</translation>
+    </message>
+    <message>
+        <source>to see, correct or delete your data, or to withdraw this consent, write to office@rigexpert.com.</source>
+        <translation>щоб переглянути, виправити чи видалити свої дані або відкликати цю згоду, напишіть на office@rigexpert.com.</translation>
+    </message>
+    <message>
+        <source>If you do not agree:</source>
+        <translation>Якщо ви не погоджуєтеся:</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <source>Registration and license update require a secure connection, which is not available on this system.
+
+All measurement, calibration, file and device functions work normally and are not affected.</source>
+        <translation>Реєстрація й оновлення ліцензії потребують захищеного з’єднання, яке недоступне в цій системі.
+
+Усі функції вимірювання, калібрування, роботи з файлами й приладами працюють як звичайно.</translation>
+    </message>
+    <message>
+        <source>
+
+The Linux build of this version requires an older system cryptographic library than the one installed. Support for current distributions will be added in a future release.</source>
+        <translation>
+
+Збірка цієї версії для Linux потребує старішої системної криптографічної бібліотеки, ніж установлена. Підтримку сучасних дистрибутивів буде додано в наступних випусках.</translation>
+    </message>
+    <message>
+        <source>Registration unavailable</source>
+        <translation>Реєстрація недоступна</translation>
     </message>
 </context>
 <context>
@@ -1864,6 +2579,54 @@ Step response = %7
         <location filename="settings.cpp" line="1369"/>
         <source>Licenses</source>
         <translation>Ліцензії</translation>
+    </message>
+    <message>
+        <source>Change application registration</source>
+        <translation>Змінити реєстрацію програми</translation>
+    </message>
+    <message>
+        <source>Requires a secure connection, not available on this system</source>
+        <translation>Потребує захищеного з’єднання, недоступного в цій системі</translation>
+    </message>
+    <message>
+        <source>Register application</source>
+        <translation>Реєстрація програми</translation>
+    </message>
+    <message>
+        <source>Do you want to register the application?</source>
+        <translation>Зареєструвати програму?</translation>
+    </message>
+    <message>
+        <source>Registration</source>
+        <translation>Реєстрація</translation>
+    </message>
+    <message>
+        <source>Remind later?</source>
+        <translation>Нагадати пізніше?</translation>
+    </message>
+    <message>
+        <source>Connect analyser</source>
+        <translation>Підключити аналізатор</translation>
+    </message>
+    <message>
+        <source>Disconnect analyser</source>
+        <translation>Відключити аналізатор</translation>
+    </message>
+    <message>
+        <source>User name</source>
+        <translation>Ім’я користувача</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>Calibration</source>
+        <translation>Калібрування</translation>
     </message>
 </context>
 <context>

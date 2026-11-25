@@ -2,6 +2,7 @@
 #define SETTINGS_H
 
 #include <QDialog>
+#include <QPushButton>
 #include <QFileDialog>
 #include <QTimer>
 #include <analyzer/analyzerpro.h>
@@ -98,6 +99,7 @@ private:
     bool m_restrictFq = true;
 
     bool m_onlyOneCalib;
+    QPushButton* m_cancelCalibBtn = nullptr;   // shown while a calibration step runs
 
     bool m_metricChecked;
     bool m_americanChecked;
@@ -124,7 +126,12 @@ private:
     void closeEvent(QCloseEvent *bar);
    //--------------
 
+public slots:
+    /** Calibration::stopped: a step ended without its file (cancelled or watchdog). */
+    void on_calibrationStopped(QString reason);
+
 signals:
+    void cancelCalibration();
     void reloadBands(QString _currentBand);
     void paramsChanged();
     void checkUpdatesBtn();

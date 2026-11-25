@@ -1,4 +1,6 @@
 #include "licenseagent.h"
+#include "privacyconsentdialog.h"
+#include <QApplication>
 #include "popup.h"
 #include "modelesspopup.h"
 #include "mainwindow.h"
@@ -62,6 +64,12 @@ void LicenseAgent::registerApllication(QString user, QString email)
 
     m_userName = user;
     m_email = email;
+    m_canceled = false;                 // a new operation (see askMatchConsent)
+    // a new registration waits for its own confirmation: the status of an earlier one in this
+    // window (m_emailStatusWeb was never reset) made it report success at once
+    m_emailStatusWeb = false;
+    m_helloAttempts = 0;
+    ++m_emailGeneration;                // polls still pending from an earlier one stop
     showModeless(tr("Register application"), tr("Waiting for email confirmation..."), tr("Cancel"));
     connect(m_modelessPopup, &ModelessPopup::rejected, this, [=](){
         m_timer.stop();
@@ -116,6 +124,7 @@ void LicenseAgent::parseEmailStatus()
     QString rez = EncodingHelpers::decodeString_nRaw1(status);
     qInfo() << "LicenseAgent::parseEmailStatus decoded" << rez;
     QStringList list = rez.split("&&&");
+    m_emailStatusWeb = false;           // this reply decides, not an earlier one
     for (int var = 0; var < list.size(); ++var) {
         QString field = list.at(var);
         QStringList lst = field.split('=');
@@ -130,8 +139,40 @@ void LicenseAgent::parseEmailStatus()
     //requestEmailStatus();
 }
 
+bool LicenseAgent::askMatchConsent(int operation, QString* key)
+{
+    // notice and consent (text B1 / B2) before the first request of the operation; the device
+    // values are shown as they will be sent, the license key is entered here
+    AnalyzerPro& analyzer = *MainWindow::m_mainWindow->analyzer();
+    if (analyzer.getSerialNumber().isEmpty() || analyzer.connectionType() == ReDeviceInfo::WRONG) {
+        // nothing to register or update: the dialog would show an empty serial number
+        showModeless(tr("Match license"), tr("Connect the analyzer first."), tr("Ok"));
+        return false;
+    }
+    QWidget* parent = QApplication::activeWindow() != nullptr ? QApplication::activeWindow()
+                                                              : (QWidget*)MainWindow::m_mainWindow;
+    PrivacyConsentDialog dlg((PrivacyConsentDialog::Operation)operation, parent);
+    dlg.addField(QStringLiteral("model"), tr("Device"), analyzer.getModelString());
+    dlg.addField(QStringLiteral("serial"), tr("Serial number"), analyzer.getSerialNumber());
+    dlg.addField(QStringLiteral("license"), tr("License name"), analyzer.getLicense());
+    if (key != nullptr)
+        dlg.addField(QStringLiteral("key"), tr("License key"), QString(), true, true);
+    if (dlg.exec() != QDialog::Accepted) {
+        qInfo() << "LicenseAgent::askMatchConsent: not agreed, nothing sent";
+        return false;
+    }
+    if (key != nullptr)
+        *key = dlg.value(QStringLiteral("key"));
+    // a new operation: a popup closed with its button earlier set m_canceled, and the reply of
+    // this new request was then thrown away (every second Register device did nothing)
+    m_canceled = false;
+    return true;
+}
+
 void LicenseAgent::registerDevice(QString device_name, QString serial, QString license)
 {
+    if (!askMatchConsent(PrivacyConsentDialog::MatchRegistration))
+        return;
     m_infoRequest.deviceName = device_name;
     m_infoRequest.serialNumber = serial;
     m_infoRequest.licenseName = license;
@@ -151,21 +192,18 @@ void LicenseAgent::updateLicense()
 #endif
 void LicenseAgent::updateLicense()
 {
-//    QString key = QInputDialog::getText((QWidget*)MainWindow::m_mainWindow, tr("Update license"), tr("Enter key"));
-    QString key;
-    QString style = Style::dialog();
-    style += Style::label();
-    style += Style::lineEdit();
-    style += Style::pushButton();
-    QInputDialog dlg;
-    dlg.setStyleSheet(style);
-    dlg.setLabelText(tr("Enter key"));
-    dlg.setWindowTitle(tr("Update license"));
-    if (dlg.exec() == QDialog::Accepted) {
-        key = dlg.textValue();
+    // the license is written into the analyzer over USB-HID only; it restarts afterwards and
+    // AntScope2 connects to it again on the same USB (MainWindow::reconnectAfterReboot)
+    if (MainWindow::m_mainWindow->analyzer()->connectionType() != ReDeviceInfo::HID) {
+        showModeless(tr("Update license"), tr("License update needs the analyzer connected over USB."), tr("Ok"));
+        return;
     }
-
-    if (key.isNull() || key.isEmpty())
+    // the key is entered in the consent dialog (text B2): nothing is sent without consent; the
+    // exchange of encrypted license data (B16) that follows is part of this consent
+    QString key;
+    if (!askMatchConsent(PrivacyConsentDialog::MatchLicense, &key))
+        return;
+    if (key.isEmpty())
         return;
     setState(Finished);
     requestLicense(key);
@@ -271,6 +309,8 @@ void LicenseAgent::updateUserData()
 #endif
 void LicenseAgent::updateUserData()
 {
+    if (!askMatchConsent(PrivacyConsentDialog::MatchRegistration))
+        return;
     setState(Finished);
     requestUserInfo();
 }
@@ -279,7 +319,10 @@ void LicenseAgent::showModeless(QString title, QString text, QString buttonCance
 {
     if (m_modelessPopup != nullptr) {
         qInfo() << "showModeless OLD" << m_modelessPopup->title() << m_modelessPopup->text();
-        if ((m_modelessPopup->title() == title) &&(m_modelessPopup->text() == text))
+        // the same message is not shown twice - but only while it is on the screen: a popup
+        // closed with its button stays here hidden, and returning then showed nothing at all
+        // (every second Register device / Update license / user data did nothing)
+        if (m_modelessPopup->isVisible() && (m_modelessPopup->title() == title) && (m_modelessPopup->text() == text))
             return;
         m_modelessPopup->disconnect();
         m_modelessPopup->setVisible(false);
@@ -596,16 +639,20 @@ void LicenseAgent::finishWaitEmailStatusWeb()
         showModeless(tr("Register application"),tr("Registration was successful"), tr("Ok"));
 
         QSettings& set = *MainWindow::m_mainWindow->settings();
-        set.beginGroup("Mainwindow");
+        set.beginGroup("MainWindow");
         set.setValue("eMail", m_email);
         set.setValue("remind", false);
         set.setValue("userName", m_userName);
         set.endGroup();
+        setState(Finished);
         emit registered();
     } else {
         qint64 diff = QDateTime::currentMSecsSinceEpoch() - m_dtEmailStatus;
         if (diff <= EMAIL_TIMEOUT) {
-                QTimer::singleShot(REQUEST_DELAY, this, [=]() {
+            const int generation = m_emailGeneration;
+            QTimer::singleShot(REQUEST_DELAY, this, [=]() {
+                if (generation != m_emailGeneration || m_canceled)
+                    return;             // a newer registration started, or this one was cancelled
                 qInfo() << "finishWaitEmailStatusWeb m_dtEmailStatus <= EMAIL_TIMEOUT";
                 requestEmailStatus();
             });
@@ -617,7 +664,7 @@ void LicenseAgent::finishWaitEmailStatusWeb()
                     m_popup = nullptr;
                 }
                 QSettings& set = *MainWindow::m_mainWindow->settings();
-                set.beginGroup("Mainwindow");
+                set.beginGroup("MainWindow");
                 set.setValue("remind", true);
                 set.endGroup();
                 // show network timeout
@@ -625,7 +672,10 @@ void LicenseAgent::finishWaitEmailStatusWeb()
                 emit networkTimeout();
             } else {
                 qInfo() << "finishWaitEmailStatusWeb REQUEST_ATTEMPTS: " << m_helloAttempts;
+                const int generation = m_emailGeneration;
                 QTimer::singleShot(REQUEST_DELAY, this, [=]() {
+                    if (generation != m_emailGeneration || m_canceled)
+                        return;
                     qInfo() << "finishWaitEmailStatusWeb m_dtEmailStatus <= EMAIL_TIMEOUT";
                     requestEmailStatus();
                 });
@@ -650,7 +700,7 @@ void LicenseAgent::finishWaitUserInfoWeb()
             closeModeless();
             ManualInfoWeb info;
             QSettings& set = *MainWindow::m_mainWindow->settings();
-            set.beginGroup("MaiWindow");
+            set.beginGroup("MainWindow");
             if (m_email.isEmpty()) {
                 m_email = set.value("eMail", "").toString();
             }
@@ -691,7 +741,7 @@ void LicenseAgent::finishWaitUserInfoWeb()
             closeModeless();
             ManualInfoWeb manualInfo;
             QSettings& set = *MainWindow::m_mainWindow->settings();
-            set.beginGroup("MaiWindow");
+            set.beginGroup("MainWindow");
             if (m_email.isEmpty()) {
                 m_email = set.value("eMail", "").toString();
             }
@@ -733,7 +783,7 @@ void LicenseAgent::finishWaitInfoWeb()
         // manual
         ManualInfoWeb info;
         QSettings& set = *MainWindow::m_mainWindow->settings();
-        set.beginGroup("MaiWindow");
+        set.beginGroup("MainWindow");
         if (m_email.isEmpty()) {
             m_email = set.value("eMail", "").toString();
         }
@@ -812,9 +862,15 @@ void LicenseAgent::finishWaitUnitWeb()
                 showModeless(tr("Register device"), tr("Registration failed"), tr("Cancel"), tr("Try again"));
                 connect(m_modelessPopup, &ModelessPopup::accepted, this, [=](){
                     //closeModeless();
+                    // a new sending: consent again (cancel, network errors and retries do not bypass it)
+                    closeModeless();
+                    if (!askMatchConsent(PrivacyConsentDialog::MatchRegistration)) {
+                        emit canceled();
+                        return;
+                    }
                     ManualInfoWeb manualInfo;
                     QSettings& set = *MainWindow::m_mainWindow->settings();
-                    set.beginGroup("MaiWindow");
+                    set.beginGroup("MainWindow");
                     if (m_email.isEmpty()) {
                         m_email = set.value("eMail", "").toString();
                     }
@@ -889,15 +945,27 @@ void LicenseAgent::finishWaitInfoB16()
 {
     parseInfo_B16();
     if ( ! info_B16Failed()) {
+        // the analyzer restarts with the new license on the same USB (7-8 s): connect to it
+        // again and read its license, instead of asking the user to reconnect
+        const QString serial = MainWindow::m_mainWindow->analyzer()->getSerialNumber();
         QString reboot = "REBOOT\r";
         MainWindow::m_mainWindow->analyzer()->sendCommand(reboot);
         MainWindow::m_mainWindow->analyzer()->on_disconnectDevice();
-        //showModeless(tr("License renewal"), tr("The license update was successful\n\nYou should reconnect analyzer."), tr("Ok"));
-        QString msg =  "The license update was successful<br><br>"
-                      "<span style='color:red; font-weight:bold; font-size:12pt'>"
-                      "You should reconnect analyzer."
-                      "</span>";
-        showModeless(tr("License renewal"), msg, tr("Ok"));
+        showModeless(tr("License renewal"), tr("The license update was successful.\n\nThe analyzer is restarting..."), tr("Close"));
+        connect(MainWindow::m_mainWindow, &MainWindow::reconnectAfterRebootFinished, this,
+                [=](bool connected, QString license) {
+            if (connected) {
+                showModeless(tr("License renewal"),
+                             tr("The license update was successful.\n\nThe analyzer is connected again.\nLicense: %1").arg(license),
+                             tr("Ok"));
+            } else {
+                QString msg = tr("The license update was successful") + "<br><br>"
+                              "<span style='color:red; font-weight:bold; font-size:12pt'>"
+                              + tr("You should reconnect analyzer.") + "</span>";
+                showModeless(tr("License renewal"), msg, tr("Ok"));
+            }
+        }, Qt::SingleShotConnection);
+        MainWindow::m_mainWindow->reconnectAfterReboot(serial);
         emit registered();
     } else {
         //showModeless(tr("License renewal"), tr("The license is not updated"), tr("Close"));

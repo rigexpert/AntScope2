@@ -60,6 +60,8 @@ protected:
     void connectSignals();
 
 signals:
+    /** Match: license read from FULLINFO after connecting (BASE, ADVANCED, RFE, PRO). */
+    void licenseRead(QString license);
     void showNotification(QString msg, QString url);
     void newMeasurement(QString, qint64 fqFrom, qint64 fqTo, qint32 dotsNumber);
     void continueMeasurement(qint64 fqFrom, qint64 fqTo, qint32 dotsNumber);
@@ -97,6 +99,8 @@ public slots:
     void on_measureUser (qint64 fqFrom_hz, qint64 fqTo_hz, qint32 dotsNumber);
     void on_measureContinuous(qint64 fqFrom_hz, qint64 fqTo_hz, qint32 dotsNumber);
     void on_measureOneFq(QWidget* parent, qint64 fqFrom_hz, qint32 dotsNumber);
+    /** Cable TDR: a sweep that is not a measurement (no row in the table, SWR range unchanged). */
+    void on_measureTdr(qint64 fqFrom_hz, qint64 fqTo_hz, qint32 dotsNumber);
     void on_stopMeasure();
     void on_newData(RawData _rawData);
     void on_newS21Data(S21Data _s21Data);

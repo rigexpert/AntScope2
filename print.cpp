@@ -163,6 +163,29 @@ void Print::setData(QCPDataMap *m, QPen pen, QString name)
     rescale();
 }
 
+void Print::setDataAxis2(QCPDataMap *m, QPen pen, QString name)
+{
+    setData(m, pen, name);
+    ui->widgetGraph->graph()->setValueAxis(ui->widgetGraph->yAxis2);
+    ui->widgetGraph->yAxis2->setVisible(true);
+    ui->widgetGraph->replot();
+}
+
+void Print::setLabel2(QString label)
+{
+    ui->widgetGraph->yAxis2->setLabel(label);
+}
+
+void Print::setLegendAlignment(Qt::Alignment alignment)
+{
+    ui->widgetGraph->axisRect()->insetLayout()->setInsetAlignment(0, alignment);
+}
+
+void Print::setComment(QString text)
+{
+    ui->textEditComment->setPlainText(text);
+}
+
 void Print::setSmithData(QCPCurveDataMap *map, QPen pen, QString name)
 {
     ui->widgetGraph->mShowHint = false;

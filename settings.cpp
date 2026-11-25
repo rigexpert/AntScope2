@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "privacyconsentdialog.h"
 #include "ui_settings.h"
 #include "popupindicator.h"
 #include "analyzer/customanalyzer.h"
@@ -181,6 +182,19 @@ Settings::Settings(QWidget *parent) :
     ui->openProgressBar->hide();
     ui->shortProgressBar->hide();
     ui->loadProgressBar->hide();
+
+    // 20261125_it : a calibration step (500 points on a Match: minutes) could not be stopped
+    // other than by pulling the USB cable. Cancel stops the analyzer and the step.
+    m_cancelCalibBtn = new QPushButton(tr("Cancel"), ui->calibWizard->parentWidget());
+    m_cancelCalibBtn->setStyleSheet(ui->calibWizard->styleSheet());
+    m_cancelCalibBtn->setMinimumHeight(24);
+    m_cancelCalibBtn->hide();
+    if (QBoxLayout* box = qobject_cast<QBoxLayout*>(ui->calibWizard->parentWidget()->layout()))
+        box->insertWidget(box->indexOf(ui->calibWizard) + 1, m_cancelCalibBtn);
+    connect(m_cancelCalibBtn, &QPushButton::clicked, this, [this]() {
+        emit cancelCalibration();
+        on_calibrationStopped(QString());   // also when no step was running yet
+    });
 
     QString path = Settings::setIniFile();
     m_settings = new QSettings(path, QSettings::IniFormat);
@@ -684,8 +698,14 @@ void Settings::on_fqRestrictCheckBox_clicked(bool checked)
 void Settings::on_calibWizard_clicked()
 {
     enableButtons(false);
-    g_showMessageBox(this, QMessageBox::Information, tr("Open"),
-                         tr("Please connect OPEN standard and press OK."));
+    // 20261125_it : Ok and Cancel - with Ok alone, closing the message (x, Esc) also
+    // answered Ok and the sweep started
+    if (g_showMessageBox(this, QMessageBox::Information, tr("Open"),
+                         tr("Please connect OPEN standard and press OK."),
+                         QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) != QMessageBox::Ok) {
+        on_calibrationStopped(QString());
+        return;
+    }
     emit startCalibration();
 }
 
@@ -755,8 +775,11 @@ void Settings::on_openCalibBtn_clicked()
     m_onlyOneCalib = true;
     PopUpIndicator::hideIndicator();
     if (g_showMessageBox(NULL, QMessageBox::Information, tr("Open"),
-                         tr("Please connect OPEN standard and press OK.")) == QMessageBox::Ok)
+                         tr("Please connect OPEN standard and press OK."),
+                         QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) == QMessageBox::Ok)
         emit startCalibrationOpen();
+    else
+        on_calibrationStopped(QString());   // closed the message: the buttons stayed disabled
 }
 
 void Settings::on_shortCalibBtn_clicked()
@@ -764,8 +787,12 @@ void Settings::on_shortCalibBtn_clicked()
     enableButtons(false);
     m_onlyOneCalib = true;
     PopUpIndicator::hideIndicator();
-    g_showMessageBox(NULL, QMessageBox::Information, tr("Short"),
-                         tr("Please connect SHORT standard and press OK."));
+    if (g_showMessageBox(NULL, QMessageBox::Information, tr("Short"),
+                         tr("Please connect SHORT standard and press OK."),
+                         QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) != QMessageBox::Ok) {
+        on_calibrationStopped(QString());   // the result was ignored: the sweep always started
+        return;
+    }
     emit startCalibrationShort();
 }
 
@@ -774,8 +801,12 @@ void Settings::on_loadCalibBtn_clicked()
     enableButtons(false);
     m_onlyOneCalib = true;
     PopUpIndicator::hideIndicator();
-    g_showMessageBox(NULL, QMessageBox::Information, tr("Load"),
-                         tr("Please connect LOAD standard and press OK."));
+    if (g_showMessageBox(NULL, QMessageBox::Information, tr("Load"),
+                         tr("Please connect LOAD standard and press OK."),
+                         QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) != QMessageBox::Ok) {
+        on_calibrationStopped(QString());   // the result was ignored: the sweep always started
+        return;
+    }
     emit startCalibrationLoad();
 }
 
@@ -790,6 +821,19 @@ void Settings::enableButtons(bool enabled)
     ui->loadCalibBtn->setEnabled(enabled);
 
     ui->calibWizard->setEnabled(enabled);
+    if (m_cancelCalibBtn != nullptr)
+        m_cancelCalibBtn->setVisible(!enabled);
+}
+
+void Settings::on_calibrationStopped(QString reason)
+{
+    m_onlyOneCalib = false;
+    ui->openProgressBar->hide();
+    ui->shortProgressBar->hide();
+    ui->loadProgressBar->hide();
+    enableButtons(true);
+    if (!reason.isEmpty())
+        g_showMessageBox(this, QMessageBox::Warning, tr("Calibration"), reason);
 }
 
 void Settings::on_openOpenFileBtn_clicked()
@@ -1683,15 +1727,14 @@ void Settings::on_registerApplication(QString user, QString mail)
     //20260930_vn : другий рубіж — слот викликається і напряму, не лише з кнопки
     if (tlsUnavailableNotice(this))
         return;
-    if (g_showMessageBox(this, QMessageBox::Question,
-                         tr("Privacy"),
-                         tr("Do you consent to the processing of your personal data?"),
-                         QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) {
+    // notice and consent (text A) and the data in one dialog: nothing is sent without Send
+    // with the consent box ticked (task "Next AntScope2 release for Windows", section 2)
+    PrivacyConsentDialog dlg(PrivacyConsentDialog::AppRegistration, this);
+    dlg.addField(QStringLiteral("name"), tr("User name"), user, true, false);
+    dlg.addField(QStringLiteral("email"), tr("E-mail"), mail, true, true, true);
+    if (dlg.exec() != QDialog::Accepted)
         return;
-    }
-    AppRegistrationDialog dlg(user, mail, m_licenseAgent, this);
-    if (dlg.exec() == QDialogButtonBox::Cancel)
-        return;
+    m_licenseAgent.registerApllication(dlg.value(QStringLiteral("name")), dlg.value(QStringLiteral("email")));
 }
 
 void Settings::paintEvent(QPaintEvent *event)

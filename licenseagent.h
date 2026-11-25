@@ -141,6 +141,9 @@ public:
     }
     State state() { return m_state; }
 
+    /** Notice and consent for a Match operation (PrivacyConsentDialog::Operation); key: entered there. */
+    bool askMatchConsent(int operation, QString* key = nullptr);
+
 signals:
     void registered();
     void networkTimeout();
@@ -180,6 +183,7 @@ protected:
     QString m_email;
     QString m_serial;
     int m_helloAttempts = 0;
+    int m_emailGeneration = 0;          // registerApllication(): polls of an earlier one stop
     PopUp* m_popup = nullptr;
     ModelessPopup* m_modelessPopup = nullptr;
     InfoRequest m_infoRequest;
