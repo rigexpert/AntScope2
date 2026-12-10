@@ -173,6 +173,8 @@ QString ReDeviceInfo::deviceName(const ReDeviceInfo &dev)
     case PREFIX_SERIAL_NUMBER_AA1500SE: return "AA-1500 ZOOM SE";
     case PREFIX_SERIAL_NUMBER_MATCH: return "Match";
     case PREFIX_SERIAL_NUMBER_MATCHU: return "MATCH U";
+    case PREFIX_SERIAL_NUMBER_MATCH_2: return "Match";
+    case PREFIX_SERIAL_NUMBER_MATCHU_2: return "MATCH U";
     default:
         break;
     };

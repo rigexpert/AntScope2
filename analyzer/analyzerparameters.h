@@ -194,6 +194,8 @@ struct measurement
 #define PREFIX_SERIAL_NUMBER_AA1500SE 4115
 #define PREFIX_SERIAL_NUMBER_MATCH 1800
 #define PREFIX_SERIAL_NUMBER_MATCHU 1801
+#define PREFIX_SERIAL_NUMBER_MATCH_2 1810
+#define PREFIX_SERIAL_NUMBER_MATCHU_2 1811
 
 
 class AnalyzerParameters {
@@ -389,6 +391,8 @@ public:
         m_analyzers << new AnalyzerParameters(idx++, "AA-1500 SE", "100", "1500000", 480, 746, PREFIX_SERIAL_NUMBER_AA1500SE);
         m_analyzers << new AnalyzerParameters(idx++, "Match", "100", "750000", 480, 480, PREFIX_SERIAL_NUMBER_MATCH);
         m_analyzers << new AnalyzerParameters(idx++, "MATCH U", "100", "500000", 480, 480, PREFIX_SERIAL_NUMBER_MATCHU);
+        m_analyzers << new AnalyzerParameters(idx++, "Match", "100", "750000", 480, 480, PREFIX_SERIAL_NUMBER_MATCH_2);
+        m_analyzers << new AnalyzerParameters(idx++, "MATCH U", "100", "500000", 480, 480, PREFIX_SERIAL_NUMBER_MATCHU_2);
 #ifdef _DEBUG
         test();
 #endif

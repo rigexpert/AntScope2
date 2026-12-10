@@ -6520,7 +6520,7 @@ QCustomPlot* MainWindow::getCurrentPlot()
 
 bool MainWindow::loadBands()
 {
-    QString ituPath = Settings::programDataPath("itu-regions.txt");
+    QString ituPath = Settings::localDataPath("itu-regions.txt");
     QFile file(ituPath);
     if (!file.exists()) {
         file.setFileName(Settings::programDataPath("itu-regions-defaults.txt"));
