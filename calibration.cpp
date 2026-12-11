@@ -1,4 +1,5 @@
 #include "calibration.h"
+#include "devicestrings.h"
 #include "settings.h"
 #include "popupindicator.h"
 #include "mainwindow.h"
@@ -20,6 +21,42 @@ Calibration::Calibration(QObject *parent) : QObject(parent),
     m_settings(NULL)
 {
     init();
+    m_watchdog = new QTimer(this);
+    m_watchdog->setSingleShot(true);
+    connect(m_watchdog, &QTimer::timeout, this, [this]() {
+        abortStep(tr("The analyzer sent no data for %1 s, the calibration step is cancelled.\n"
+                     "Check the connection of the analyzer and start the step again.")
+                  .arg(WATCHDOG_MS / 1000));
+    });
+}
+
+void Calibration::startWatchdog()
+{
+    if (m_watchdog != nullptr)
+        m_watchdog->start(WATCHDOG_MS);
+}
+
+// 20261125_it : a step could not be stopped, and a step whose analyzer went silent (USB
+// pulled during a long sweep) never ended: buttons disabled, no file, no message. Stops the
+// analyzer, leaves the calibration mode and tells Settings; the files of steps already
+// completed are kept.
+void Calibration::abortStep(const QString& reason)
+{
+    if (m_watchdog != nullptr)
+        m_watchdog->stop();
+    if (m_state == CALIB_NONE)
+        return;
+    emit setCalibrationMode(false);
+    if (m_analyzer != nullptr)
+        m_analyzer->on_stopMeasure();
+    m_dotsCount = 0;
+    cancel();
+    emit stopped(reason);
+}
+
+void Calibration::on_cancelCalibration()
+{
+    abortStep(QString());
 }
 
 void Calibration::init(const QString& _serial)
@@ -42,9 +79,12 @@ void Calibration::init(const QString& _serial)
     app_dir.mkdir("Calibration");
     if (!serial.isEmpty()) {
         //m_calibrationPath += "/" + serial;
+        // the serial number comes from the analyzer and becomes a folder name: "..\.." or a
+        // full path in it would put the calibration files outside AntScope2's folder
+        const QString serialDir = safeFileName(serial);
         QDir calibr_dir(app_dir.absoluteFilePath("Calibration"));
-        calibr_dir.mkdir(serial);
-        m_calibrationPath = calibr_dir.absoluteFilePath(serial);
+        calibr_dir.mkdir(serialDir);
+        m_calibrationPath = calibr_dir.absoluteFilePath(serialDir);
     } else {
         m_calibrationPath = app_dir.absolutePath();
     }
@@ -190,6 +230,7 @@ void Calibration::on_newData(RawData _rawData)
         break;
     }
 
+    startWatchdog();                    // a point arrived: the analyzer is alive
     ++m_dotsCount;
     int percent = 100*m_dotsCount/dotsNumber();
     if(percent > 100)
@@ -201,6 +242,8 @@ void Calibration::on_newData(RawData _rawData)
     if(m_dotsCount > m_dotsNumber)
     {
         m_dotsCount = 0;
+        if (m_watchdog != nullptr)
+            m_watchdog->stop();         // not while the next message box waits for the user
         PopUpIndicator::hideIndicator();
 
         emit setCalibrationMode(false);
@@ -213,10 +256,15 @@ void Calibration::on_newData(RawData _rawData)
             {
                 PopUpIndicator::hideIndicator();
                 if (g_showMessageBox(NULL, QMessageBox::Information, tr("Short"),
-                                     tr("Please connect SHORT standard and press OK.")) == QMessageBox::Ok) {
+                                     tr("Please connect SHORT standard and press OK."),
+                                     QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) == QMessageBox::Ok) {
                     PopUpIndicator::showIndicator();
                     m_state = CALIB_SHORT;
                     on_startCalibration();
+                } else {
+                    // the wizard stops here; the files of the steps done are kept
+                    cancel();
+                    emit stopped(QString());
                 }
             }else
             {
@@ -228,10 +276,15 @@ void Calibration::on_newData(RawData _rawData)
             {
                 PopUpIndicator::hideIndicator();
                 if (g_showMessageBox(NULL, QMessageBox::Information, tr("Load"),
-                                     tr("Please connect LOAD standard and press OK.")) == QMessageBox::Ok) {
+                                     tr("Please connect LOAD standard and press OK."),
+                                     QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) == QMessageBox::Ok) {
                     PopUpIndicator::showIndicator();
                     m_state = CALIB_LOAD;
                     on_startCalibration();
+                } else {
+                    // the wizard stops here; the files of the steps done are kept
+                    cancel();
+                    emit stopped(QString());
                 }
             }else
             {
@@ -258,6 +311,8 @@ void Calibration::on_newData(RawData _rawData)
 
 void Calibration::cancel()
 {
+    if (m_watchdog != nullptr)
+        m_watchdog->stop();
     PopUpIndicator::hideIndicator();
     m_state = CALIB_NONE;
     m_onlyOneCalib = false;
@@ -287,6 +342,7 @@ void Calibration::on_startCalibration()
     {
         emit setCalibrationMode(true);
         m_analyzer->on_measureCalib(dotsNumber());
+        startWatchdog();
     }
 }*/
 void Calibration::on_startCalibration()
@@ -302,6 +358,7 @@ void Calibration::on_startCalibration()
     {
         emit setCalibrationMode(true);
         m_analyzer->on_measureCalib(dotsNumber());
+        startWatchdog();
     }
 }
 
@@ -316,6 +373,7 @@ void Calibration::on_startCalibrationOpen()
     {
         emit setCalibrationMode(true);
         m_analyzer->on_measureCalib(dotsNumber());
+        startWatchdog();
     }
 }
 
@@ -329,6 +387,7 @@ void Calibration::on_startCalibrationShort()
     {
         emit setCalibrationMode(true);
         m_analyzer->on_measureCalib(dotsNumber());
+        startWatchdog();
     }
 }
 
@@ -342,6 +401,7 @@ void Calibration::on_startCalibrationLoad()
     {
         emit setCalibrationMode(true);
         m_analyzer->on_measureCalib(dotsNumber());
+        startWatchdog();
     }
 }
 
@@ -467,6 +527,8 @@ void Calibration::on_crcError()
 {
     if (m_state == CALIB_NONE)
         return;
+    if (m_watchdog != nullptr)
+        m_watchdog->stop();
     PopUpIndicator::hideIndicator();
     m_state = CALIB_NONE;
     m_onlyOneCalib = false;
@@ -479,5 +541,6 @@ void Calibration::on_crcError()
     g_showMessageBox(NULL, QMessageBox::Critical, tr("CRC Error"),
                           tr("Analyzer error. \nIt is recommended to perform calibration with connection via USB"),
                           QMessageBox::Ok);
+    emit stopped(QString());            // Settings re-enables its buttons (they stayed disabled)
 }
 

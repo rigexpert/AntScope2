@@ -28,7 +28,7 @@ Markers::Markers(QObject *parent) : QObject(parent),
         m_markersHint->setHiding(false);
         if(m_markersHintEnabled && !m_markersList.isEmpty())
             m_markersHint->focusShow();
-        m_markersHint->setName(tr("Markers"));
+        m_markersHint->setName(QStringLiteral("Markers"));   // settings group: not translated
         connect(m_markersHint, SIGNAL(removeMarker(int)), SLOT(on_removeMarker(int)));
         connect(m_markersHint, &MarkersPopUp::changeColumns, this, [&](){ repaint(); });
         repaint();
@@ -668,7 +668,7 @@ void Markers::on_translate()
 {
     if (m_markersHint != nullptr)
     {
-        m_markersHint->setName(tr("Markers"));
+        m_markersHint->setName(QStringLiteral("Markers"));   // settings group: not translated
         m_markersHint->on_translate();
     }
 }

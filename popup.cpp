@@ -1,4 +1,6 @@
 #include "popup.h"
+#include <QGuiApplication>
+#include <QScreen>
 #include <QPainter>
 #include <QApplication>
 //#include <QDesktopWidget>
@@ -140,10 +142,29 @@ void PopUp::applyGeometry()
     // Qt::Tool top-level design). When embedded as a child widget,
     // translate to parent-relative coordinates right here instead of
     // touching that positioning math anywhere else.
+    // Keep the whole popup inside the main window (variant A of the PR #29 review). The
+    // position is restored as an offset from the main window (mainBiasX/Y); an offset saved with
+    // another window size or layout put the table partly or wholly outside the window (seen:
+    // mainBiasY=-38, table above the window, rows hidden). Only the displayed position is
+    // limited; the saved offset is kept, so a larger window shows the popup where it was put.
     if (m_embedded && parentWidget()) {
-        QPoint local = parentWidget()->mapFromGlobal(QPoint(m_x, m_y));
+        QWidget* parent = parentWidget();
+        QPoint local = parent->mapFromGlobal(QPoint(m_x, m_y));
+        local.setX(qBound(0, local.x(), qMax(0, parent->width() - width())));
+        local.setY(qBound(0, local.y(), qMax(0, parent->height() - height())));
+        const QPoint global = parent->mapToGlobal(local);
+        m_x = global.x();
+        m_y = global.y();
         setGeometry(local.x(), local.y(), width(), height());
     } else {
+        QScreen* screen = QGuiApplication::screenAt(QPoint(m_x, m_y));
+        if (screen == nullptr)
+            screen = QGuiApplication::primaryScreen();
+        if (screen != nullptr) {
+            const QRect area = screen->availableGeometry();
+            m_x = qBound(area.left(), m_x, qMax(area.left(), area.right() + 1 - width()));
+            m_y = qBound(area.top(), m_y, qMax(area.top(), area.bottom() + 1 - height()));
+        }
         setGeometry(m_x, m_y, width(), height());
     }
 }
@@ -280,10 +301,9 @@ void PopUp::mouseMoveEvent(QMouseEvent * )
 {
     m_x = QCursor::pos().x() - m_biasX;
     m_y = QCursor::pos().y() - m_biasY;
-    setGeometry(m_x,
-                m_y,
-                width(),
-                height());
+    // through applyGeometry(): setGeometry(m_x, m_y) put the global position into the
+    // parent-relative geometry of the embedded hint (PR #29), and nothing limited it
+    applyGeometry();
     m_mainBiasX = m_x - m_mainX;
     m_mainBiasY = m_y - m_mainY;
 }
@@ -295,20 +315,14 @@ void PopUp::MainWindowPos(int x, int y)
 
     m_x = x + m_mainBiasX;
     m_y = y + m_mainBiasY;
-    setGeometry(m_x,
-                m_y,
-                width(),
-                height());
+    applyGeometry();
 }
 
 void PopUp::setPosition(int x, int y)
 {
     m_x = x;
     m_y = y;
-    setGeometry(m_x,
-                m_y,
-                width(),
-                height());
+    applyGeometry();
 }
 
 

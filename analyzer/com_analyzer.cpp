@@ -190,13 +190,17 @@ qint32 ComAnalyzer::parse (QByteArray arr)
         {
             if(arr.length() >= 4)
             {
-                if((unsigned char)arr.at(0) == (unsigned char)175)
+                // 20261125_it : arr.at(1) is the length byte sent by the device; it was used
+                // as an index unchecked (arr.at(arr.at(1) + 1), and signed: 0x80..0xFF became
+                // negative). The reply is accepted only if that index is inside arr.
+                const int n = (unsigned char)arr.at(1);
+                if((unsigned char)arr.at(0) == (unsigned char)175 && n >= 1 && n + 1 < arr.length())
                 {
                     QByteArray test = arr;
                     test.remove(0,2);
-                    test.remove(arr.at(1)-1,1);
+                    test.remove(n-1,1);
                     if( ((unsigned char)arr.at(2) == 7) &&
-                        ((unsigned char)arr.at(arr.at(1) + 1) == crc8(&test)) )
+                        ((unsigned char)arr.at(n + 1) == crc8(&test)) )
                     {
                         m_updateOK = true;
                     }
@@ -702,6 +706,8 @@ void ComAnalyzer::timeoutChartUser()
     if(len >=1)
     {
         QString str = m_stringList.takeFirst();
+        if (str.isEmpty())
+            return;                     // str[0] of an empty line read past its end
 
         bool isHeader = str[0] == '#';
         str.replace('#', ' ');

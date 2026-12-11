@@ -80,7 +80,8 @@ bool EditBandsDialog::loadDefaults()
 
 bool EditBandsDialog::load()
 {
-    QString ituPath = Settings::programDataPath("itu-regions.txt");
+    QString ituPath = Settings::localDataPath("itu-regions.txt");
+    qDebug() << "EditBandsDialog::load()" << ituPath;
     QFile file(ituPath);
     if (!file.exists()) {
         file.setFileName(Settings::programDataPath("itu-regions-defaults.txt"));
@@ -104,7 +105,8 @@ bool EditBandsDialog::load()
 
 bool EditBandsDialog::save()
 {
-    QString ituPath = Settings::programDataPath("itu-regions.txt");
+    QString ituPath = Settings::localDataPath("itu-regions.txt");
+    qDebug() << "EditBandsDialog::save()" << ituPath;
     QFile file(ituPath);
     bool res = file.open(QFile::Truncate|QFile::WriteOnly|QFile::Text);
     if(!res) {

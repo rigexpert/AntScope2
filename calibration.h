@@ -2,6 +2,7 @@
 #define CALIBRATION_H
 
 #include <QObject>
+#include <QTimer>
 #include <analyzer/analyzerparameters.h>
 #include <analyzer/analyzerpro.h>
 #include <QSettings>
@@ -365,6 +366,13 @@ private:
 
     bool m_onlyOneCalib;
 
+    // no new point for this long during a step -> the step is cancelled (the analyzer was
+    // unplugged, stopped answering, or is busy with something else)
+    static const int WATCHDOG_MS = 15000;
+    QTimer* m_watchdog = nullptr;
+    void startWatchdog();
+    void abortStep(const QString& reason);
+
     double m_Z0;
 
     bool m_OSLCalibrationEnabled;
@@ -385,6 +393,9 @@ private:
 signals:
     void progress(int, int);
     void setCalibrationMode(bool);
+    /** A calibration step ended without its file: cancelled by the user (reason empty) or by
+     *  the watchdog (reason for the user). Settings re-enables its buttons. */
+    void stopped(QString reason);
 
 public slots:
     void on_newData(RawData _rawData);
@@ -395,6 +406,8 @@ public slots:
 
     void on_enableOSLCalibration(bool enabled);
     void on_crcError();
+    /** Cancel button of Settings: stops the analyzer and the running step. */
+    void on_cancelCalibration();
 
 };
 

@@ -345,6 +345,26 @@ void AnalyzerPro::on_measureOneFq(QWidget* /*parent*/, qint64 fqFrom, qint32 /*d
     }
 }
 
+void AnalyzerPro::on_measureTdr(qint64 fqFrom, qint64 fqTo, qint32 dotsNumber)
+{
+    // as on_measure(), but without newMeasurement(): Measurements takes data only while a
+    // measurement of its own is in progress, so the TDR points stay out of the table and the charts
+    if (dotsNumber > g_maxDots)
+        dotsNumber = g_maxDots;
+    m_getAnalyzerData = false;
+    if (!m_isMeasuring && m_baseAnalyzer != nullptr && m_baseAnalyzer->connectionType() != ReDeviceInfo::NANO)
+    {
+        setIsMeasuring(true);
+        m_dotsNumber = dotsNumber;
+        m_chartCounter = 0;
+        m_baseAnalyzer->setIsFRXMode(true);
+        m_baseAnalyzer->startMeasure(fqFrom, fqTo, m_dotsNumber);
+        PopUpIndicator::setIndicatorVisible(true);
+        return;
+    }
+    on_stopMeasure();
+}
+
 void AnalyzerPro::on_stopMeasure()
 {
     PopUpIndicator::setIndicatorVisible(false);
@@ -860,5 +880,6 @@ void AnalyzerPro::slotFullInfo(const QString& _info)
             m_license = "BASE";
             par->setMaxFq("75000");
         }
+        emit licenseRead(m_license);
     }
 }

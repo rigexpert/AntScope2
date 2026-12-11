@@ -26,6 +26,11 @@ public:
     void setRange_yAxis2(QCPRange range);
     void setLabel(QString xLabel, QString yLabel);
     void setData(QCPDataMap *m, QPen pen, QString name);
+    /** Cable TDR: a graph on the right axis (|Z|) and its label. */
+    void setDataAxis2(QCPDataMap *m, QPen pen, QString name);
+    void setLabel2(QString label);
+    void setLegendAlignment(Qt::Alignment alignment);
+    void setComment(QString text);
     void setSmithData(QCPCurveDataMap *map, QPen pen, QString name);
     void setName(QString name) { m_graphName = name; }
     void drawBands(QStringList* _bands, double y1, double y2);

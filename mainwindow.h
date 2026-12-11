@@ -29,6 +29,9 @@
 #include <antscopeupdatedialog.h>
 //#include "ProgressDlg.h"
 #include <QTabWidget>
+#include "cabletdrcontroller.h"
+#include "cabletdrpanel.h"
+#include "cabletdrview.h"
 #include <qserialport.h>
 
 
@@ -119,6 +122,23 @@ private:
     QWidget *m_tab_rp=nullptr;
     QWidget *m_tab_rl=nullptr;
     QWidget *m_tab_tdr=nullptr;
+    QWidget *m_tab_cabletdr=nullptr;          // Cable TDR (TDR_v2)
+    CableTdrView *m_cableTdrView=nullptr;
+    CableTdrController *m_cableTdr=nullptr;
+    CableTdrPanel *m_cableTdrPanel=nullptr;
+    QString m_cableTdrSweepName;            // legend name of the current sweep ("TDR 10:22:05")
+    void updateCableTdrComparison(const QString& note = QString());
+    void openCableTdrSweep();
+    void printCableTdr();
+    /** Print on the Cable TDR tab: only with a result. */
+    void updateCableTdrPrintButton();
+    void saveCableTdrSweep();
+    /** Enabled state of Export / Import / Print / Data from AA before the Cable TDR tab. */
+    QList<QPair<QWidget*, bool>> m_cableTdrSavedButtons;
+    bool m_cableTdrForcingButtons = false;
+    /** While the Cable TDR tab is shown: a button the SWR logic enables (measurementComplete...) is
+        remembered as enabled for the other tabs and kept disabled here. */
+    void onCableTdrButtonEnabledChange(QWidget* w);
     QWidget *m_tab_s21=nullptr;
     QWidget *m_tab_smith=nullptr;
     QWidget *m_tab_user=nullptr;
@@ -131,7 +151,7 @@ private:
     QCustomPlot *m_tdrWidget;
     QCustomPlot *m_s21Widget;
     QCustomPlot *m_smithWidget;
-    QCustomPlot *m_userWidget;
+    QCustomPlot *m_userWidget = nullptr;
     QMap<QString, QCustomPlot *> m_mapWidgets;
 
     Measurements *m_measurements;
@@ -204,6 +224,21 @@ private:
     bool m_selectDeviceDialogOpen = false;
     QMap<QString, QStringList*> m_BandsMap;
     bool m_darkColorTheme = true;
+    /** fl_TDRv1_off in AntScope2.ini ([General], default true): the old TDR tab is hidden. */
+    bool m_tdrV1Off = true;
+    /** A tab that exists but is never shown (S21, User defined outside developer mode, old TDR with fl_TDRv1_off). */
+    bool isTabDisabled(const QString& tab_name) const;
+    /** F1..F7: switch only to a tab that is shown (Qt makes a hidden tab current and shows its page). */
+    void selectTabByKey(int index);
+    /** Tooltips "Press Fn" of the tabs shown (F1..F7 go to the n-th tab shown). */
+    void updateTabTooltips();
+    /** Not offered in the multi-tab menu nor restored into it. */
+    bool isTabOutOfMultiTab(const QString& tab_name) const;
+    bool isCableTdrTab() const;
+    /** The right column: Cable TDR panel on its tab, frequencies / Run / presets / measurements elsewhere. */
+    void updateRightPanel();
+    /** Graph and markers hints follow the window focus, but not on the Cable TDR tab. */
+    void updateHintsFocus();
     QPalette m_lightPalette;
 
     void setWidgetsSettings();
@@ -239,6 +274,7 @@ private:
     void setStyles();
 
 signals:
+    void reconnectAfterRebootFinished(bool connected, QString license);
     void measure(qint64,qint64,int);
     void measureUser(qint64,qint64,int);
     void measureS21(qint64,qint64,int);
@@ -312,6 +348,15 @@ public slots:
     void on_showNotification(QString msg, QString url);
     void on_selectDeviceDialog();
     void on_refreshConnection();
+    /**
+     * After a license update the Match restarts on the same USB (7-8 s): poll the HID devices every
+     * 0.5 s until one with this serial number is back, connect 1 s after it appeared (as for BLE,
+     * no connect while the device is still coming up) and wait for its license. Gives up after 20 s.
+     * Ends with reconnectAfterRebootFinished(connected, license read).
+     */
+    void reconnectAfterReboot(const QString& serial);
+    /** Saved window geometry, or the same size on the primary screen if it is on no screen now. */
+    QRect visibleGeometry(const QRect& saved) const;
 
 private slots:
     void on_analyzerDataBtn_clicked();

@@ -713,7 +713,7 @@ void Screenshot::on_saveAsBtn_clicked()
 {
     QDateTime datetime = QDateTime::currentDateTime();
     QString path = "Images/" + datetime.toString("dd.MM.yyyy_hh.mm.ss");
-    QString str = FileDialog::getSaveFileName(this, "Save as BMP", path, "*.pdf");
+    QString str = FileDialog::getSaveFileName(this, "Save as BMP", path, "*.bmp");
     if(str.isEmpty())
     {
         return;
