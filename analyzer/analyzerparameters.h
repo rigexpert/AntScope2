@@ -194,6 +194,8 @@ struct measurement
 #define PREFIX_SERIAL_NUMBER_AA1500SE 4115
 #define PREFIX_SERIAL_NUMBER_MATCH 1800
 #define PREFIX_SERIAL_NUMBER_MATCHU 1801
+// 20261210_it : Match boards HW 3.xx with FW 2.xx (MATCH 1810, MATCH U 1811). Same USB VID/PID
+// 0483:A1DE, product string "Match", HID report 7 with 63 bytes - only the serial number prefix is new
 #define PREFIX_SERIAL_NUMBER_MATCH_2 1810
 #define PREFIX_SERIAL_NUMBER_MATCHU_2 1811
 
@@ -269,6 +271,20 @@ public:
             }
         }
         return nullptr;
+    }
+
+    /**
+     * 20261210_it : several entries share a name and differ only by the serial number prefix
+     * (Match 1800/1810, MATCH U 1801/1811, Stick XPro 4999/4998, Stick 230, Stick Pro, Stick 500).
+     * byName() returns the first of them, so a device with the second prefix was not found again
+     * on reconnection (at start-up, after a license update). The serial number decides here;
+     * the name alone only when the serial number is unknown or belongs to another model.
+     */
+    static AnalyzerParameters* byNameAndSerial(const QString& _name, const QString& _serial) {
+        AnalyzerParameters* par = byPrefix(prefixFromSerial(_serial));
+        if (par != nullptr && par->name() == _name)
+            return par;
+        return byName(_name);
     }
 
     static AnalyzerParameters* byIndex(int idx) {

@@ -3,6 +3,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <QThread>
 #include <QElapsedTimer>
+#include <QRegularExpression>
 #include "analyzerpro.h"
 
 extern bool g_usbOnly;
@@ -117,27 +118,14 @@ bool HidAnalyzer::searchAnalyzer(bool arrival)
         if (analyzer == nullptr)
             return false;
 
-        cur_dev = devs;
-        for(;;)
-        {
-            if(cur_dev == nullptr)
-              break;
-
-            if( cur_dev->vendor_id == RE_VID && cur_dev->product_id == RE_PID)
-            {
-                QString number = QString::fromWCharArray(cur_dev->serial_number);
-                number.remove(4,5);
-                int prefix = number.toInt();
-                if (analyzer->prefix() == prefix) {
-                    m_serialNumber = QString::fromWCharArray(cur_dev->serial_number);
-                    result = connectHid(RE_VID, RE_PID);
-                    if (result) {
-                        emit analyzerFound(analyzer->index());
-                        return true;
-                    }
-                }
+        cur_dev = pickDevice(devs, analyzer->prefix());
+        if (cur_dev != nullptr) {
+            m_serialNumber = QString::fromWCharArray(cur_dev->serial_number);
+            result = connectHid(RE_VID, RE_PID);
+            if (result) {
+                emit analyzerFound(analyzer->index());
+                return true;
             }
-            cur_dev = cur_dev->next;
         }
         return false;
     } else {
@@ -588,6 +576,16 @@ qint32 HidAnalyzer::parse (QByteArray arr)
                     // skip FULLINFO field `NAME` to keep version obtained in VER
                     continue;
                 } else if (str.contains("LIC")) {
+                    // 20261210_it : Match answers VER with "<S/N>,<version>,LIC<n>" (FW 2.0:
+                    // "181098765,2.0.0a,LIC3"), without its name, so the version was never read. It is
+                    // kept in the 3-digit form of the other analyzers: "2.0.0a" -> "200" (shown 2.00)
+                    static const QRegularExpression matchVer(
+                        QStringLiteral("^\\d{9},(\\d+)\\.(\\d+)(?:\\.(\\d+))?"));
+                    const QRegularExpressionMatch mv = matchVer.match(str);
+                    if (mv.hasMatch()) {
+                        const QString digits = mv.captured(1) + mv.captured(2) + mv.captured(3);
+                        m_version = digits.left(3).leftJustified(3, QLatin1Char('0'));
+                    }
                     qInfo() << "===== signalFullInfo" << str;
                     emit signalFullInfo(str);
                     continue;
@@ -596,6 +594,8 @@ qint32 HidAnalyzer::parse (QByteArray arr)
                 AnalyzerParameters* param = AnalyzerParameters::current();
                 if (param != nullptr) {
                     QString analyzer = param->name();
+                    // case sensitive on purpose: Match FW 2.0 sends "HW\tREU.MATCH.MB.2.1" in FULLINFO,
+                    // and a case-insensitive match took ".MA" from it as the version (2.0.8-test1)
                     int namePos = str.indexOf(analyzer);
                     if(namePos >= 0 )
                     {
@@ -919,29 +919,38 @@ bool HidAnalyzer::connectAnalyzer()
     if (devs == nullptr)
         return false;
 
-    struct hid_device_info *cur_dev = devs;
-    for(;;)
-    {
-        if(cur_dev == nullptr)
-          break;
-
-        if( cur_dev->vendor_id == RE_VID && cur_dev->product_id == RE_PID)
-        {
-            QString number = QString::fromWCharArray(cur_dev->serial_number);
-            number.remove(4,5);
-            int prefix = number.toInt();
-            if (analyzer->prefix() == prefix) {
-                m_serialNumber = QString::fromWCharArray(cur_dev->serial_number);
-                bool result = connectHid(RE_VID, RE_PID);
-                if (result) {
-                    emit analyzerFound(analyzer->index());
-                    return true;
-                }
-            }
+    struct hid_device_info *cur_dev = pickDevice(devs, analyzer->prefix());
+    if (cur_dev != nullptr) {
+        m_serialNumber = QString::fromWCharArray(cur_dev->serial_number);
+        bool result = connectHid(RE_VID, RE_PID);
+        if (result) {
+            emit analyzerFound(analyzer->index());
+            return true;
         }
-        cur_dev = cur_dev->next;
     }
     return false;
+}
+
+// 20261210_it : the analyzer chosen by the user (its serial number, saved as the selection id),
+// and only when it is not there the first one of the same model. Before, the first device with
+// the prefix was always taken: with two analyzers of one model on USB, AntScope2 could connect to
+// the other one, also after a license update.
+struct hid_device_info* HidAnalyzer::pickDevice(struct hid_device_info* devs, int prefix)
+{
+    const QString wanted = SelectionParameters::selected.id;
+    struct hid_device_info* first = nullptr;
+    for (struct hid_device_info* cur = devs; cur != nullptr; cur = cur->next) {
+        if (cur->vendor_id != RE_VID || cur->product_id != RE_PID || cur->serial_number == nullptr)
+            continue;
+        const QString serial = QString::fromWCharArray(cur->serial_number);
+        if (AnalyzerParameters::prefixFromSerial(serial) != prefix)
+            continue;
+        if (serial == wanted)
+            return cur;
+        if (first == nullptr)
+            first = cur;
+    }
+    return first;
 }
 
 void HidAnalyzer::disconnectAnalyzer()

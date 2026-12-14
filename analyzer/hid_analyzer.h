@@ -114,6 +114,8 @@ private:
     QMutex m_mutexRead;
     struct hid_device_info* m_devices;
     QThread* m_refreshThread;
+    /** The selected analyzer (serial number) among the devices of the model; else the first. */
+    struct hid_device_info* pickDevice(struct hid_device_info* devs, int prefix);
     bool connectHid(quint32 vid, quint32 pid);
     bool disconnectHid(void);
     qint32 parse (QByteArray arr);

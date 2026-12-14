@@ -7337,7 +7337,8 @@ void MainWindow::reconnectAfterReboot(const QString& serial)
             // device selection dialog on failure, which then takes the input focus over the
             // message about the license; here a failure only means: try again until the deadline
             bool ok = false;
-            AnalyzerParameters* ap = AnalyzerParameters::byName(SelectionParameters::selected.name);
+            // 20261210_it : by the serial number - byName() gives the 1800 entry for a Match 1810
+            AnalyzerParameters* ap = AnalyzerParameters::byNameAndSerial(SelectionParameters::selected.name, serial);
             if (ap != nullptr) {
                 SelectionParameters::selected.modelIndex = ap->index();
                 AnalyzerParameters::setCurrent(ap);
@@ -7390,7 +7391,10 @@ QRect MainWindow::visibleGeometry(const QRect& saved) const
 
 void MainWindow::on_refreshConnection()
 {
-    AnalyzerParameters* ap = AnalyzerParameters::byName(SelectionParameters::selected.name);
+    // 20261210_it : for USB the saved id is the serial number: it tells Match 1800 from 1810
+    const QString serial = SelectionParameters::selected.type == ReDeviceInfo::HID
+            ? SelectionParameters::selected.id : QString();
+    AnalyzerParameters* ap = AnalyzerParameters::byNameAndSerial(SelectionParameters::selected.name, serial);
     if (ap != nullptr) {
         SelectionParameters::selected.modelIndex = ap->index();
          AnalyzerParameters::setCurrent(ap);
