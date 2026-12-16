@@ -858,7 +858,11 @@ void AnalyzerPro::slotFullInfo(const QString& _info)
 {
     if (m_baseAnalyzer == nullptr)
         return;
-    AnalyzerParameters* par = AnalyzerParameters::byName(getModelString());
+    // 20261210_it : the connected entry, not the first one of that name: byName("Match") is the
+    // 1800 entry, and the frequency limit of the license went to it instead of the Match 1810
+    AnalyzerParameters* par = AnalyzerParameters::current();
+    if (par == nullptr || par->name() != getModelString())
+        par = AnalyzerParameters::byName(getModelString());
     if (par == nullptr)
         return;
     if ( ! par->name().contains("Match", Qt::CaseSensitive))
@@ -866,7 +870,8 @@ void AnalyzerPro::slotFullInfo(const QString& _info)
     int index = _info.indexOf("LIC");
     if (index != -1) {
         QString _name = _info.mid(index, 4);
-        qInfo() << "AnalyzerPro::slotFullInfo" << _name;
+        // the whole line: to see the format of new firmware (FW 2.xx) in the log
+        qInfo() << "AnalyzerPro::slotFullInfo" << _name << "prefix" << par->prefix() << "line" << _info;
         if (_name == "LIC1") {
             m_license = "ADVANCED";
             par->setMaxFq("230000");
